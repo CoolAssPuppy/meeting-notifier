@@ -71,7 +71,7 @@ fi
 # in Doppler, so pull it from there unless credentials are already supplied.
 # A stored keychain profile still works, but storing one needs a GUI session —
 # an automated shell can't create it. Matches command-center's release.sh.
-NOTARY_APPLE_ID="${NOTARY_APPLE_ID:-prashant_sridharan@hotmail.com}"
+NOTARY_APPLE_ID="${NOTARY_APPLE_ID:?Set NOTARY_APPLE_ID}"
 NOTARY_TEAM_ID="${NOTARY_TEAM_ID:-955GSY56UT}"
 if [ -z "${NOTARY_PASSWORD:-}" ]; then
   NOTARY_PASSWORD="$(doppler secrets get SPARKLE_APP_SPECIFIC_PASSWORD \
@@ -277,10 +277,10 @@ CLOUDFLARE_ACCOUNT_ID=$(doppler secrets get CLOUDFLARE_ACCOUNT_ID \
 R2_BUCKET=$(doppler secrets get R2_BUCKET_NAME \
   --project "$DOPPLER_PROJECT" --config "$DOPPLER_CONFIG" --plain 2>/dev/null || echo "strategic-nerds-downloads")
 R2_PUBLIC_BASE=$(doppler secrets get R2_PUBLIC_BASE_URL \
-  --project "$DOPPLER_PROJECT" --config "$DOPPLER_CONFIG" --plain 2>/dev/null || echo "https://downloads.strategicnerds.com")
+  --project "$DOPPLER_PROJECT" --config "$DOPPLER_CONFIG" --plain 2>/dev/null || true)
 
-if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-  echo "Error: missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in Doppler $DOPPLER_PROJECT/$DOPPLER_CONFIG"
+if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$R2_PUBLIC_BASE" ]; then
+  echo "Error: missing CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, or R2_PUBLIC_BASE_URL in Doppler $DOPPLER_PROJECT/$DOPPLER_CONFIG"
   exit 1
 fi
 
