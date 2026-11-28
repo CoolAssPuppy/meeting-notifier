@@ -4,31 +4,29 @@
 //
 //  Copyright (c) 2025 Strategic Nerds. All rights reserved.
 //
+//  Captures what other people say by tapping the Mac's audio output with a
+//  Core Audio process tap (macOS 14.2+). macOS asks for System Audio Recording
+//  the first time a tap starts, using NSAudioCaptureUsageDescription. Unlike a
+//  ScreenCaptureKit stream it needs no Screen Recording permission, works in
+//  the App Sandbox with the audio-input entitlement, and does not make macOS
+//  treat the Mac as screen sharing, which held back meeting reminders.
+//
 
 import AVFoundation
-import CoreMedia
+import CoreAudio
 import Foundation
-import ScreenCaptureKit
 import os
 
 @MainActor
 final class SystemAudioCapturer: ObservableObject {
     @Published private(set) var isCapturing = false
 
-    private var stream: SCStream?
-    private let streamOutput = SystemAudioStreamOutput()
+    /// Marks the tap's private aggregate device so `MeetingDetector` can skip it.
+    nonisolated static let deviceUIDPrefix = "com.strategicnerds.meetingnotifier.systemaudio."
+
+    private var session: TapSession?
 
     init() {}
-
-    // MARK: - Permission checks
-
-    static func hasScreenCapturePermission() -> Bool {
-        CGPreflightScreenCaptureAccess()
-    }
-
-    static func requestScreenCapturePermission() -> Bool {
-        CGRequestScreenCaptureAccess()
-    }
 
     // MARK: - Capture lifecycle
 
@@ -37,179 +35,228 @@ final class SystemAudioCapturer: ObservableObject {
             Logger.audio.warning("startCapture() called while system audio capture is already running")
             return
         }
-
-        guard Self.hasScreenCapturePermission() else {
-            Logger.audio.error("Screen recording permission not granted (pre-flight check)")
-            throw SystemAudioCaptureError.permissionDenied
-        }
-
-        streamOutput.bufferHandler = bufferHandler
-
-        let content: SCShareableContent
+        isCapturing = true
+        // Off the main actor: the first start waits in Core Audio until the
+        // person answers the System Audio Recording prompt, and the menu bar
+        // and window must keep working meanwhile.
         do {
-            content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+            session = try await Task.detached(priority: .userInitiated) {
+                try TapSession.start(bufferHandler: bufferHandler)
+            }.value
+            Logger.audio.info("System audio capture started (Core Audio tap)")
         } catch {
-            Logger.audio.error("Screen recording permission denied or unavailable: \(error.localizedDescription)")
-            throw SystemAudioCaptureError.permissionDenied
-        }
-
-        guard let display = content.displays.first else {
-            Logger.audio.error("No display available for system audio capture")
-            throw SystemAudioCaptureError.noDisplay
-        }
-
-        let config = SCStreamConfiguration()
-        config.capturesAudio = true
-        config.excludesCurrentProcessAudio = true
-        config.sampleRate = 48000
-        config.channelCount = 1
-
-        // We only need audio. Minimize video to avoid unnecessary overhead,
-        // but keep dimensions valid (some macOS versions reject 1x1).
-        config.width = 2
-        config.height = 2
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
-
-        let filter = SCContentFilter(display: display, excludingWindows: [])
-        let stream = SCStream(filter: filter, configuration: config, delegate: streamOutput)
-        try stream.addStreamOutput(streamOutput, type: .audio, sampleHandlerQueue: streamOutput.queue)
-        try stream.addStreamOutput(streamOutput, type: .screen, sampleHandlerQueue: streamOutput.queue)
-
-        self.stream = stream
-
-        do {
-            try await stream.startCapture()
-            isCapturing = true
-            Logger.audio.info("System audio capture started")
-        } catch {
-            self.stream = nil
-            streamOutput.bufferHandler = nil
-            Logger.audio.error("SCStream failed to start: \(error.localizedDescription)")
-            throw SystemAudioCaptureError.failedToStart(error.localizedDescription)
+            isCapturing = false
+            throw error
         }
     }
 
     func stopCapture() async {
-        guard let stream else { return }
-
-        // Clear state before awaiting the stop call so the capturer
-        // is logically stopped even if SCStream hangs.
-        self.stream = nil
-        streamOutput.bufferHandler = nil
+        guard isCapturing else { return }
         isCapturing = false
-
-        // Stop with a 3-second timeout so we never hang on a stuck SCStream.
-        // Both tasks run on MainActor to avoid sending the non-Sendable SCStream.
-        let stopTask = Task { @MainActor in
-            do {
-                try await stream.stopCapture()
-            } catch {
-                Logger.audio.warning("SCStream stop error (non-fatal): \(error.localizedDescription)")
-            }
-        }
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
-            stopTask.cancel()
-        }
-
-        await stopTask.value
+        guard let session else { return }
+        self.session = nil
+        await Task.detached { session.stop() }.value
         Logger.audio.info("System audio capture stopped")
     }
 
-    // MARK: - CMSampleBuffer -> AVAudioPCMBuffer conversion
+}
 
-    nonisolated static func pcmBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {
-        guard let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer),
-              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription)
-        else {
-            return nil
+// MARK: - Tap session
+
+/// One process tap and the private aggregate device that reads it. Built and
+/// torn down off the main actor; holds only Core Audio object IDs.
+private final class TapSession: @unchecked Sendable {
+    private var tapID = AudioObjectID(kAudioObjectUnknown)
+    private var aggregateID = AudioObjectID(kAudioObjectUnknown)
+    private var ioProcID: AudioDeviceIOProcID?
+    private let queue = DispatchQueue(label: "com.strategicnerds.meetingnotifier.systemaudio", qos: .userInitiated)
+
+    static func start(bufferHandler: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws -> TapSession {
+        let session = TapSession()
+        do {
+            try session.create(bufferHandler: bufferHandler)
+            return session
+        } catch {
+            session.stop()
+            throw error
+        }
+    }
+
+    func stop() {
+        if aggregateID != kAudioObjectUnknown {
+            if let ioProcID {
+                AudioDeviceStop(aggregateID, ioProcID)
+                AudioDeviceDestroyIOProcID(aggregateID, ioProcID)
+            }
+            AudioHardwareDestroyAggregateDevice(aggregateID)
+        }
+        if tapID != kAudioObjectUnknown {
+            AudioHardwareDestroyProcessTap(tapID)
+        }
+        ioProcID = nil
+        aggregateID = AudioObjectID(kAudioObjectUnknown)
+        tapID = AudioObjectID(kAudioObjectUnknown)
+    }
+
+    private func create(bufferHandler: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
+        // Everything the Mac plays except this app's own sounds.
+        let excluded = Self.processObjectID(for: getpid()).map { [$0] } ?? []
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        description.name = "Meeting Notifier system audio"
+        description.isPrivate = true
+        description.muteBehavior = .unmuted
+
+        var tap = AudioObjectID(kAudioObjectUnknown)
+        try check(AudioHardwareCreateProcessTap(description, &tap), SystemAudioCaptureError.tapFailed)
+        tapID = tap
+
+        var format = AudioStreamBasicDescription()
+        var formatSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        var formatAddress = Self.address(kAudioTapPropertyFormat)
+        try check(AudioObjectGetPropertyData(tap, &formatAddress, 0, nil, &formatSize, &format), SystemAudioCaptureError.tapFailed)
+        guard let tapFormat = AVAudioFormat(streamDescription: &format) else {
+            throw SystemAudioCaptureError.failedToStart("Unsupported tap format")
         }
 
-        guard let audioFormat = AVAudioFormat(streamDescription: asbd) else {
-            return nil
+        var aggregate: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "Meeting Notifier system audio",
+            kAudioAggregateDeviceUIDKey: SystemAudioCapturer.deviceUIDPrefix + UUID().uuidString,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceTapListKey: [[
+                kAudioSubTapDriftCompensationKey: true,
+                kAudioSubTapUIDKey: description.uuid.uuidString,
+            ]],
+        ]
+        // Clock the device from the current output so the tap runs at its rate.
+        if let outputUID = Self.defaultOutputDeviceUID() {
+            aggregate[kAudioAggregateDeviceMainSubDeviceKey] = outputUID
+            aggregate[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: outputUID]]
         }
 
-        let frameCount = CMSampleBufferGetNumSamples(sampleBuffer)
-        guard frameCount > 0 else { return nil }
+        var device = AudioObjectID(kAudioObjectUnknown)
+        try check(AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &device), SystemAudioCaptureError.deviceFailed)
+        aggregateID = device
 
-        guard let pcmBuffer = AVAudioPCMBuffer(
-            pcmFormat: audioFormat,
-            frameCapacity: AVAudioFrameCount(frameCount)
-        ) else {
-            return nil
+        let receiver = TapReceiver(format: tapFormat, handler: bufferHandler)
+        var procID: AudioDeviceIOProcID?
+        try check(AudioDeviceCreateIOProcIDWithBlock(&procID, device, queue) { _, input, _, _, _ in
+            receiver.receive(input)
+        }, SystemAudioCaptureError.deviceFailed)
+        ioProcID = procID
+
+        try check(AudioDeviceStart(device, procID), SystemAudioCaptureError.deviceFailed)
+    }
+
+    private func check(_ status: OSStatus, _ failure: (OSStatus) -> SystemAudioCaptureError) throws {
+        guard status == noErr else {
+            Logger.audio.error("Core Audio tap setup failed: \(status)")
+            throw failure(status)
         }
-        pcmBuffer.frameLength = AVAudioFrameCount(frameCount)
+    }
 
-        guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else {
-            return nil
-        }
+    // MARK: - Core Audio lookups
 
-        var dataLength = 0
-        var dataPointer: UnsafeMutablePointer<Int8>?
-        let status = CMBlockBufferGetDataPointer(
-            blockBuffer,
-            atOffset: 0,
-            lengthAtOffsetOut: nil,
-            totalLengthOut: &dataLength,
-            dataPointerOut: &dataPointer
-        )
+    private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector,
+                                   mScope: kAudioObjectPropertyScopeGlobal,
+                                   mElement: kAudioObjectPropertyElementMain)
+    }
 
-        guard status == noErr, let sourceData = dataPointer else {
-            return nil
-        }
+    private static func processObjectID(for pid: pid_t) -> AudioObjectID? {
+        var address = address(kAudioHardwarePropertyTranslatePIDToProcessObject)
+        var pid = pid
+        var objectID = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                                UInt32(MemoryLayout<pid_t>.size), &pid, &size, &objectID)
+        return status == noErr && objectID != kAudioObjectUnknown ? objectID : nil
+    }
 
-        guard let destination = pcmBuffer.floatChannelData else {
-            return nil
-        }
-
-        let bytesToCopy = min(dataLength, Int(frameCount) * Int(audioFormat.streamDescription.pointee.mBytesPerFrame))
-        memcpy(destination[0], sourceData, bytesToCopy)
-
-        return pcmBuffer
+    private static func defaultOutputDeviceUID() -> String? {
+        var address = address(kAudioHardwarePropertyDefaultSystemOutputDevice)
+        var deviceID = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                         0, nil, &size, &deviceID) == noErr else { return nil }
+        var uidAddress = Self.address(kAudioDevicePropertyDeviceUID)
+        var uid: Unmanaged<CFString>?
+        size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(deviceID, &uidAddress, 0, nil, &size, &uid) == noErr,
+              let uid else { return nil }
+        return uid.takeRetainedValue() as String
     }
 }
 
-// MARK: - SCStream output and delegate
+// MARK: - Downmix
 
-private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
-    let queue = DispatchQueue(label: "com.strategicnerds.meetingnotifier.systemaudio", qos: .userInitiated)
-    var bufferHandler: (@Sendable (AVAudioPCMBuffer) -> Void)?
-    private var bufferCount = 0
+extension SystemAudioCapturer {
+    /// Averages every channel into one, which is what the engines and the
+    /// energy tracker read. Handles interleaved and non-interleaved float audio.
+    nonisolated static func monoBuffer(from source: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        let frames = Int(source.frameLength)
+        let channels = Int(source.format.channelCount)
+        guard frames > 0, channels > 0,
+              let input = source.floatChannelData,
+              let monoFormat = AVAudioFormat(standardFormatWithSampleRate: source.format.sampleRate, channels: 1),
+              let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: AVAudioFrameCount(frames)),
+              let output = mono.floatChannelData?[0] else { return nil }
+        mono.frameLength = AVAudioFrameCount(frames)
+
+        let interleaved = source.format.isInterleaved
+        let stride = source.stride
+        for frame in 0..<frames {
+            var sum: Float = 0
+            for channel in 0..<channels {
+                sum += interleaved
+                    ? input[0][frame * stride + channel]
+                    : input[channel][frame]
+            }
+            output[frame] = sum / Float(channels)
+        }
+        return mono
+    }
+}
+
+// MARK: - IO block receiver
+
+/// Lives on the Core Audio IO queue. Wraps each tap buffer without copying,
+/// downmixes it, and hands it on.
+private final class TapReceiver: @unchecked Sendable {
+    private let format: AVAudioFormat
+    private let handler: @Sendable (AVAudioPCMBuffer) -> Void
     private var hasLoggedFirstBuffer = false
 
-    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .audio else { return }
-        guard let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer) else {
-            Logger.audio.debug("System audio: buffer conversion failed (frame \(self.bufferCount))")
-            return
-        }
-        bufferCount += 1
-        if !hasLoggedFirstBuffer {
-            hasLoggedFirstBuffer = true
-            Logger.audio.info("System audio: first audio buffer received (frames: \(pcmBuffer.frameLength))")
-        }
-        bufferHandler?(pcmBuffer)
+    init(format: AVAudioFormat, handler: @escaping @Sendable (AVAudioPCMBuffer) -> Void) {
+        self.format = format
+        self.handler = handler
     }
 
-    func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        Logger.audio.error("SCStream stopped with error: \(error.localizedDescription)")
+    func receive(_ input: UnsafePointer<AudioBufferList>) {
+        guard let wrapped = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil),
+              let mono = SystemAudioCapturer.monoBuffer(from: wrapped) else { return }
+        if !hasLoggedFirstBuffer {
+            hasLoggedFirstBuffer = true
+            Logger.audio.info("System audio: first tap buffer received (frames: \(mono.frameLength), rate: \(self.format.sampleRate))")
+        }
+        handler(mono)
     }
 }
 
 // MARK: - Errors
 
 enum SystemAudioCaptureError: LocalizedError {
-    case permissionDenied
-    case noDisplay
+    case tapFailed(OSStatus)
+    case deviceFailed(OSStatus)
     case failedToStart(String)
 
     var errorDescription: String? {
         switch self {
-        case .permissionDenied:
-            return "Screen recording permission is required to capture system audio"
-        case .noDisplay:
-            return "No display available for audio capture"
+        case .tapFailed(let status):
+            return "System audio tap could not be created (\(status))"
+        case .deviceFailed(let status):
+            return "System audio device could not start (\(status))"
         case .failedToStart(let reason):
             return "System audio capture failed to start: \(reason)"
         }

@@ -24,20 +24,20 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Meeting Notifier records the audio your Mac plays during meetings you choose to transcribe, so it can include what other people say.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 	<key>NSLocationUsageDescription</key>
-	<string>MeetingNotifier needs your location to calculate travel time to meeting locations.</string>
+	<string>Meeting Notifier uses your location to work out travel time to meetings that have an address. Your location is not stored.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>MeetingNotifier needs your location to calculate travel time to meeting locations.</string>
+	<string>Meeting Notifier uses your location to work out travel time to meetings that have an address. Your location is not stored.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>MeetingNotifier needs microphone access to transcribe your meetings.</string>
+	<string>Meeting Notifier records your microphone during meetings you choose to transcribe. Audio is turned into text on your Mac unless you choose Deepgram.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>NSScreenCaptureUsageDescription</key>
-	<string>MeetingNotifier captures system audio to transcribe what other meeting participants say.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>MeetingNotifier uses speech recognition to transcribe your meetings into notes.</string>
+	<string>Meeting Notifier uses Apple's on-device speech recognition to turn meeting audio into notes.</string>
 	<key>POSTHOG_API_KEY</key>
 	<string>$(POSTHOG_API_KEY)</string>
 	<key>POSTHOG_HOST</key>

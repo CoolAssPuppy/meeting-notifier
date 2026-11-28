@@ -118,7 +118,7 @@ struct TranscriptionDrawer: View {
                     EngineOptionRow(
                         engine: engine,
                         isSelected: appSettings.transcriptionEngine == engine,
-                        onTap: { appSettings.transcriptionEngine = engine }
+                        onTap: { selectEngine(engine) }
                     )
                 }
 
@@ -195,7 +195,7 @@ struct TranscriptionDrawer: View {
         AppCard("Summarization") {
             VStack(spacing: AppSpacing.md) {
                 AppSettingRow("Provider",
-                              description: "Which AI writes the summary") {
+                              description: "Sends the transcript and title to \(appSettings.summarizationPlatform.displayName)") {
                     Picker("", selection: $appSettings.summarizationPlatform) {
                         ForEach(SummarizationPlatform.allCases) { p in
                             Text(p.displayName).tag(p)
@@ -207,7 +207,8 @@ struct TranscriptionDrawer: View {
                     label: "\(appSettings.summarizationPlatform.displayName) API key",
                     placeholder: appSettings.summarizationPlatform.apiKeyPlaceholder,
                     keychainAccount: appSettings.summarizationPlatform.keychainAccount,
-                    draft: $summarizationKeyDraft
+                    draft: $summarizationKeyDraft,
+                    consent: ThirdPartyConsent.recipient(for: appSettings.summarizationPlatform)
                 )
             }
         }
@@ -244,7 +245,8 @@ struct TranscriptionDrawer: View {
     private func apiKeyField(label: String,
                              placeholder: String,
                              keychainAccount: String,
-                             draft: Binding<String>) -> some View {
+                             draft: Binding<String>,
+                             consent: ThirdPartyConsent.Recipient? = nil) -> some View {
         let stored = !draft.wrappedValue.isEmpty
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -266,10 +268,21 @@ struct TranscriptionDrawer: View {
                     .frame(maxWidth: .infinity)
                     .appInsetField()
                 AppSecondaryButton(title: "Save", tint: .primary) {
+                    // A saved key is what turns sending on, so ask first.
+                    if let consent, !ThirdPartyConsent.request(consent) { return }
                     _ = KeychainManager.shared.save(token: draft.wrappedValue, forAccount: keychainAccount)
                 }
             }
         }
+    }
+
+    /// A cloud engine streams meeting audio off the Mac, so picking one needs
+    /// explicit permission first (Guideline 5.1.2(i)).
+    private func selectEngine(_ engine: TranscriptionEngineType) {
+        if let consent = ThirdPartyConsent.recipient(for: engine), !ThirdPartyConsent.request(consent) {
+            return
+        }
+        appSettings.transcriptionEngine = engine
     }
 
     private func loadKeysForEngine() {
@@ -355,9 +368,9 @@ private struct EngineOptionRow: View {
 
     private var engineSubtitle: String {
         switch engine {
-        case .apple:    return "On-device. No API key. Free. macOS 14+."
+        case .apple:    return "On-device. Audio stays on your Mac. Free."
         case .wispr:    return "Cloud, low-latency, best diarization."
-        case .deepgram: return "Cloud, Nova-3 model, good pricing."
+        case .deepgram: return "Cloud. Meeting audio is sent to Deepgram."
         }
     }
 

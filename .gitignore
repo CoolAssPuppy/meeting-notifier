@@ -73,3 +73,6 @@ MeetingNotifier/dist/test-state/
 # carries per-subscription margins, the comp-discount strategy, and the
 # dashboard values behind the paywall.
 tasks/polar-setup.md
+
+# Generated Mac App Store project (MeetingNotifier/scripts/build-store.sh)
+MeetingNotifier/Store/MeetingNotifierStore.xcodeproj/

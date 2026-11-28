@@ -82,15 +82,29 @@ final class TranscriptionCoordinator: ObservableObject {
             return
         }
 
-        let speechStatus = await withCheckedContinuation { (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
-            SFSpeechRecognizer.requestAuthorization { status in
-                continuation.resume(returning: status)
+        // Only Apple's on-device engine uses Speech. Deepgram never needs this
+        // permission, so it is never asked for (Guideline 5.1.1(iii)).
+        if settings.transcriptionEngine == .apple {
+            let speechStatus = await withCheckedContinuation { (continuation: CheckedContinuation<SFSpeechRecognizerAuthorizationStatus, Never>) in
+                SFSpeechRecognizer.requestAuthorization { status in
+                    continuation.resume(returning: status)
+                }
+            }
+            guard speechStatus == .authorized else {
+                state = .error
+                error = "Speech recognition access is required. Open System Settings > Privacy & Security > Speech Recognition."
+                Logger.transcription.error("Speech recognition permission denied: \(String(describing: speechStatus))")
+                return
             }
         }
-        guard speechStatus == .authorized else {
+
+        // A cloud engine chosen before consent existed must not stream audio
+        // until the person allows it in the Transcription drawer.
+        if let consent = ThirdPartyConsent.recipient(for: settings.transcriptionEngine),
+           !ThirdPartyConsent.isGranted(consent) {
             state = .error
-            error = "Speech recognition access is required. Open System Settings > Privacy & Security > Speech Recognition."
-            Logger.transcription.error("Speech recognition permission denied: \(String(describing: speechStatus))")
+            error = "Allow \(consent.name) in Transcription settings, or choose Apple's on-device engine."
+            Logger.transcription.error("Cloud engine selected without consent")
             return
         }
 
@@ -152,7 +166,7 @@ final class TranscriptionCoordinator: ObservableObject {
             try audioCaptureManager.startMicCapture(bufferHandler: processBuffer)
 
             // Start system audio engine for "Others" diarization.
-            // Non-fatal: if screen recording is denied, mic-only still works.
+            // Non-fatal: if system audio capture fails, mic-only still works.
             await startSystemAudioCapture(
                 engineType: settings.transcriptionEngine,
                 locale: settings.transcriptionLocale,
@@ -295,7 +309,9 @@ final class TranscriptionCoordinator: ObservableObject {
         // Summarize via AI if configured
         var summary: MeetingSummary?
         let platform = settings.summarizationPlatform
-        if AISummarizer.hasApiKey(for: platform) && !document.segments.isEmpty {
+        if AISummarizer.hasApiKey(for: platform),
+           ThirdPartyConsent.isGranted(ThirdPartyConsent.recipient(for: platform)),
+           !document.segments.isEmpty {
             let plainText = formatter.plainTranscript(segments: document.segments)
             do {
                 summary = try await AISummarizer.summarize(
@@ -352,14 +368,9 @@ final class TranscriptionCoordinator: ObservableObject {
         locale: String,
         segmentHandler: @escaping @Sendable (TranscriptSegment) -> Void
     ) async {
-        let hasPermission = SystemAudioCapturer.hasScreenCapturePermission()
-        Logger.transcription.info("System audio: screen capture permission = \(hasPermission)")
-        guard hasPermission else {
-            Logger.transcription.warning("Screen recording permission not granted, mic-only mode (no diarization)")
-            isDiarizationActive = false
-            return
-        }
-
+        // Starting the tap is what asks for System Audio Recording, the first
+        // time a transcription begins. If capture fails, transcription
+        // continues with the microphone only.
         // Apple's SpeechAnalyzer does not support concurrent instances.
         // Use energy-based speaker labeling: track system audio energy
         // and relabel mic segments when a remote participant is speaking.

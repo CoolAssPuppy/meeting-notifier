@@ -6,144 +6,48 @@
 //
 
 import AVFoundation
-import CoreMedia
 import XCTest
 @testable import MeetingNotifier
 
+/// The tap delivers stereo audio; the engines read only channel 0. Dropping a
+/// channel instead of averaging would lose a speaker panned to one side.
 final class SystemAudioCapturerTests: XCTestCase {
 
-    // MARK: - CMSampleBuffer -> AVAudioPCMBuffer conversion
+    func testInterleavedStereoIsAveragedIntoMono() throws {
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000,
+                                                 channels: 2, interleaved: true))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3))
+        buffer.frameLength = 3
+        let samples = try XCTUnwrap(buffer.floatChannelData)[0]
+        // L, R pairs: silence on the left for the second frame.
+        let values: [Float] = [0.2, 0.6, 0.0, 0.8, -0.4, 0.4]
+        for (i, v) in values.enumerated() { samples[i] = v }
 
-    func testConvertValidSampleBufferProducesCorrectFrameCount() {
-        let frameCount = 1024
-        let sampleBuffer = makeCMSampleBuffer(frameCount: frameCount)
+        let mono = try XCTUnwrap(SystemAudioCapturer.monoBuffer(from: buffer))
 
-        let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer)
-
-        XCTAssertNotNil(pcmBuffer)
-        XCTAssertEqual(Int(pcmBuffer!.frameLength), frameCount)
+        XCTAssertEqual(mono.format.channelCount, 1)
+        XCTAssertEqual(mono.format.sampleRate, 48000)
+        XCTAssertEqual(mono.frameLength, 3)
+        let out = try XCTUnwrap(mono.floatChannelData)[0]
+        XCTAssertEqual(out[0], 0.4, accuracy: 1e-6)
+        XCTAssertEqual(out[1], 0.4, accuracy: 1e-6)
+        XCTAssertEqual(out[2], 0.0, accuracy: 1e-6)
     }
 
-    func testConvertValidSampleBufferPreservesSampleRate() {
-        let sampleRate: Float64 = 48000
-        let sampleBuffer = makeCMSampleBuffer(sampleRate: sampleRate)
+    func testNonInterleavedStereoIsAveragedIntoMono() throws {
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100,
+                                                 channels: 2, interleaved: false))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 2))
+        buffer.frameLength = 2
+        let channels = try XCTUnwrap(buffer.floatChannelData)
+        channels[0][0] = 1.0; channels[0][1] = 0.0
+        channels[1][0] = 0.0; channels[1][1] = -0.5
 
-        let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer)
+        let mono = try XCTUnwrap(SystemAudioCapturer.monoBuffer(from: buffer))
 
-        XCTAssertNotNil(pcmBuffer)
-        XCTAssertEqual(pcmBuffer!.format.sampleRate, sampleRate)
-    }
-
-    func testConvertValidSampleBufferPreservesChannelCount() {
-        let sampleBuffer = makeCMSampleBuffer(channelCount: 1)
-
-        let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer)
-
-        XCTAssertNotNil(pcmBuffer)
-        XCTAssertEqual(pcmBuffer!.format.channelCount, 1)
-    }
-
-    func testConvertPreservesAudioData() {
-        let frameCount = 4
-        let floats: [Float] = [0.1, 0.2, 0.3, 0.4]
-        let sampleBuffer = makeCMSampleBuffer(frameCount: frameCount, samples: floats)
-
-        let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer)
-
-        XCTAssertNotNil(pcmBuffer)
-        guard let channelData = pcmBuffer?.floatChannelData?[0] else {
-            XCTFail("Expected float channel data")
-            return
-        }
-        for i in 0..<frameCount {
-            XCTAssertEqual(channelData[i], floats[i], accuracy: 1e-6)
-        }
-    }
-
-    func testConvertDifferentSampleRatePreservesFormat() {
-        let sampleBuffer = makeCMSampleBuffer(sampleRate: 16000, frameCount: 512)
-
-        let pcmBuffer = SystemAudioCapturer.pcmBuffer(from: sampleBuffer)
-
-        XCTAssertNotNil(pcmBuffer)
-        XCTAssertEqual(pcmBuffer!.format.sampleRate, 16000)
-        XCTAssertEqual(Int(pcmBuffer!.frameLength), 512)
-    }
-
-    // MARK: - Factory helpers
-
-    private func makeCMSampleBuffer(
-        sampleRate: Float64 = 48000,
-        channelCount: UInt32 = 1,
-        frameCount: Int = 1024,
-        samples: [Float]? = nil
-    ) -> CMSampleBuffer {
-        var asbd = AudioStreamBasicDescription(
-            mSampleRate: sampleRate,
-            mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: 4 * channelCount,
-            mFramesPerPacket: 1,
-            mBytesPerFrame: 4 * channelCount,
-            mChannelsPerFrame: channelCount,
-            mBitsPerChannel: 32,
-            mReserved: 0
-        )
-
-        var formatDescription: CMAudioFormatDescription!
-        let formatStatus = CMAudioFormatDescriptionCreate(
-            allocator: kCFAllocatorDefault,
-            asbd: &asbd,
-            layoutSize: 0,
-            layout: nil,
-            magicCookieSize: 0,
-            magicCookie: nil,
-            extensions: nil,
-            formatDescriptionOut: &formatDescription
-        )
-        precondition(formatStatus == noErr, "Failed to create format description")
-
-        let dataSize = frameCount * Int(asbd.mBytesPerFrame)
-
-        // Allocate a persistent block buffer that owns its own memory copy
-        var blockBuffer: CMBlockBuffer!
-        CMBlockBufferCreateWithMemoryBlock(
-            allocator: kCFAllocatorDefault,
-            memoryBlock: nil,
-            blockLength: dataSize,
-            blockAllocator: kCFAllocatorDefault,
-            customBlockSource: nil,
-            offsetToData: 0,
-            dataLength: dataSize,
-            flags: kCMBlockBufferAssureMemoryNowFlag,
-            blockBufferOut: &blockBuffer
-        )
-
-        // If sample data is provided, copy it into the block buffer
-        if let samples {
-            samples.withUnsafeBytes { rawBuffer in
-                let bytesToCopy = min(rawBuffer.count, dataSize)
-                CMBlockBufferReplaceDataBytes(
-                    with: rawBuffer.baseAddress!,
-                    blockBuffer: blockBuffer,
-                    offsetIntoDestination: 0,
-                    dataLength: bytesToCopy
-                )
-            }
-        }
-
-        var sampleBuffer: CMSampleBuffer!
-        let sampleStatus = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
-            allocator: kCFAllocatorDefault,
-            dataBuffer: blockBuffer,
-            formatDescription: formatDescription,
-            sampleCount: frameCount,
-            presentationTimeStamp: .zero,
-            packetDescriptions: nil,
-            sampleBufferOut: &sampleBuffer
-        )
-        precondition(sampleStatus == noErr, "Failed to create sample buffer: \(sampleStatus)")
-
-        return sampleBuffer
+        XCTAssertEqual(mono.format.sampleRate, 44100)
+        let out = try XCTUnwrap(mono.floatChannelData)[0]
+        XCTAssertEqual(out[0], 0.5, accuracy: 1e-6)
+        XCTAssertEqual(out[1], -0.25, accuracy: 1e-6)
     }
 }

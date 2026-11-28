@@ -12,10 +12,12 @@ struct Sidebar: View {
 
     @ObservedObject private var appSettings = AppSettings.shared
     @ObservedObject private var drawerState = DrawerState.shared
+    #if !MAC_APP_STORE
     /// `lockedAccountIDs` answers from this manager's published record, and the
     /// accounts array does not change when a license activates, so without this
     /// the pills would not redraw until something else moved.
     @ObservedObject private var entitlement = EntitlementManager.shared
+    #endif
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -30,6 +32,12 @@ struct Sidebar: View {
                 .padding(.bottom, 8)
 
             accountList
+
+            if !appSettings.accounts.isEmpty {
+                PromoRow(source: .settings) {
+                    NotificationCenter.default.post(name: .openTipJar, object: nil)
+                }
+            }
 
             footer
         }
@@ -47,17 +55,14 @@ struct Sidebar: View {
                 Text("Meeting Notifier")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(theme.foreground)
-                Text(configuredLine)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(theme.tertiary)
+                if appSettings.accounts.isEmpty {
+                    Text("Setup required")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(theme.tertiary)
+                }
             }
             Spacer(minLength: 0)
         }
-    }
-
-    private var configuredLine: String {
-        let count = appSettings.accounts.count
-        return "\(count) configured"
     }
 
     private var sectionLabel: some View {
@@ -89,19 +94,23 @@ struct Sidebar: View {
 
     private var footer: some View {
         HStack(spacing: AppSpacing.sm) {
-            AppSecondaryButton(title: "Add account", systemImage: "plus", tint: .foreground) {
+            AppIconButton(systemName: "plus", help: "Add account") {
                 showAddAccountMenu()
             }
-            .frame(maxWidth: .infinity)
+            .accessibilityLabel("Add account")
 
-            AppIconButton(systemName: "gearshape", help: "Settings",
-                          isActive: drawerState.openDrawer == .settings) {
-                drawerState.open(.settings)
-            }
+            Spacer(minLength: 0)
+
             AppIconButton(systemName: "waveform", help: "Transcription",
                           isActive: drawerState.openDrawer == .transcription) {
                 drawerState.open(.transcription)
             }
+            .accessibilityLabel("Transcription")
+            AppIconButton(systemName: "gearshape", help: "Settings",
+                          isActive: drawerState.openDrawer == .settings) {
+                drawerState.open(.settings)
+            }
+            .accessibilityLabel("Settings")
         }
         .padding(12)
         .overlay(alignment: .top) {
@@ -186,7 +195,9 @@ private struct SidebarAccountRow: View {
                 .font(.system(size: 11))
                 .foregroundStyle(theme.destructive)
         } else if isLocked {
+            #if !MAC_APP_STORE
             AppStatusPill(text: PaywallCopy.lockedBadge, style: .tinted(theme.warning))
+            #endif
         }
     }
 

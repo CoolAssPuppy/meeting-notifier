@@ -281,7 +281,7 @@ enum ClassicMenuBuilder {
         }
 
         if event.hasPhysicalLocation, let travel = content.travelInfo(event) {
-            submenu.addItem(infoItem(title: travelTitle(for: travel),
+            submenu.addItem(infoItem(title: travel.departureAdvice,
                                      symbolName: content.travelModeIcon))
         }
     }
@@ -299,17 +299,6 @@ enum ClassicMenuBuilder {
         formatter.timeStyle = .short
         formatter.locale = Locale.current
         return formatter.string(from: event.endDate)
-    }
-
-    private static func travelTitle(for travel: TravelTimeInfo) -> String {
-        guard !travel.shouldLeaveNow else {
-            return NSLocalizedString("Leave now to arrive in time", comment: "Travel time alert")
-        }
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        formatter.locale = Locale.current
-        return String(format: NSLocalizedString("Leave at %@ to arrive in time", comment: "Travel time with departure time"),
-                      formatter.string(from: travel.leaveByTime))
     }
 
     private static func infoItem(title: String, symbolName: String) -> NSMenuItem {

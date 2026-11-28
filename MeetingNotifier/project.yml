@@ -31,11 +31,11 @@ targets:
         LSUIElement: true
         NSHumanReadableCopyright: ""
         NSPrincipalClass: NSApplication
-        NSLocationUsageDescription: "MeetingNotifier needs your location to calculate travel time to meeting locations."
-        NSLocationWhenInUseUsageDescription: "MeetingNotifier needs your location to calculate travel time to meeting locations."
-        NSMicrophoneUsageDescription: "MeetingNotifier needs microphone access to transcribe your meetings."
-        NSSpeechRecognitionUsageDescription: "MeetingNotifier uses speech recognition to transcribe your meetings into notes."
-        NSScreenCaptureUsageDescription: "MeetingNotifier captures system audio to transcribe what other meeting participants say."
+        NSLocationUsageDescription: "Meeting Notifier uses your location to work out travel time to meetings that have an address. Your location is not stored."
+        NSLocationWhenInUseUsageDescription: "Meeting Notifier uses your location to work out travel time to meetings that have an address. Your location is not stored."
+        NSMicrophoneUsageDescription: "Meeting Notifier records your microphone during meetings you choose to transcribe. Audio is turned into text on your Mac unless you choose Deepgram."
+        NSSpeechRecognitionUsageDescription: "Meeting Notifier uses Apple's on-device speech recognition to turn meeting audio into notes."
+        NSAudioCaptureUsageDescription: "Meeting Notifier records the audio your Mac plays during meetings you choose to transcribe, so it can include what other people say."
         LSApplicationCategoryType: "public.app-category.productivity"
         SUFeedURL: "https://coolasspuppy.com/meeting-notifier-updates"
         SUPublicEDKey: "V0ppFFCAZx+/Q+9ndF8BdFPpDdUPagRw4Bcp8rLu9Go="

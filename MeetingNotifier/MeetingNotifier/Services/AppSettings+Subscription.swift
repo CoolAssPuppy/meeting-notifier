@@ -57,7 +57,15 @@ extension AppSettings {
     /// `@MainActor`, so there is no reason to decode the persisted copy again —
     /// and `Sidebar` calls `isLocked` once per row, which made that decode
     /// happen N times per redraw.
-    private var isEntitledNow: Bool { EntitlementManager.shared.isEntitled }
+    ///
+    /// The App Store build is free with unlimited accounts, so nothing is gated.
+    private var isEntitledNow: Bool {
+        #if MAC_APP_STORE
+        true
+        #else
+        EntitlementManager.shared.isEntitled
+        #endif
+    }
 
     /// Qualifying accounts allowed to run under the current entitlement.
     var activeAccounts: [CalendarAccount] {

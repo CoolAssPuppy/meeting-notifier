@@ -27,15 +27,6 @@ enum MenuStyle: String, CaseIterable, Identifiable {
         case .classic: return NSLocalizedString("Classic", comment: "Menu style: standard macOS menu")
         }
     }
-
-    var summary: String {
-        switch self {
-        case .pretty:
-            return NSLocalizedString("Themed popover with meeting cards.", comment: "")
-        case .classic:
-            return NSLocalizedString("Standard macOS menu that follows the system appearance.", comment: "")
-        }
-    }
 }
 
 // MARK: - Store

@@ -44,16 +44,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Telemetry.capture(.appLaunched)
         reportUpdateInstalledIfNeeded()
 
+        #if MAC_APP_STORE
+        // Finishes any tip StoreKit delivered while the app was closed.
+        TipJar.shared.start()
+        #else
         // Before the first calendar refresh, so the gate is answered from a
         // cached record rather than racing the launch validate.
         EntitlementManager.shared.start()
+        #endif
 
         _ = NotificationManager.shared
         _ = KeyboardShortcutManager.shared
-        _ = LocationManager.shared
         _ = MeetingDetector.shared
         _ = TranscriptionCoordinator.shared
+        #if !MAC_APP_STORE
         _ = UpdaterManager.shared
+        #endif
 
         #if DEBUG
         if CommandLine.arguments.contains("--uitesting") {
@@ -206,6 +212,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         startMonitoringForClicksOutsidePopover()
+        MenuPromoRotation.shared.advanceForOpening()
         Telemetry.capture(.menuOpened, properties: ["style": MenuStyle.pretty.rawValue])
     }
 
@@ -280,6 +287,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Brings up the main window with the paywall sheet on top. `MainView` hosts
     /// the sheet, because it is the only view guaranteed to exist by the time
     /// the notification lands.
+    #if !MAC_APP_STORE
     func showPaywall(trigger: PaywallTrigger) {
         closePopover()
         Telemetry.capture(.paywallShown, properties: ["trigger": trigger.rawValue])
@@ -287,14 +295,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DrawerState.shared.openDrawer = .none
         NotificationCenter.default.post(name: .showPaywall, object: trigger)
     }
+    #endif
 
     /// True when another calendar can be connected. False opens the paywall and
     /// tells the caller to stop, so the OAuth window never appears for an
-    /// account that could not run anyway.
+    /// account that could not run anyway. The App Store build is free with no
+    /// account limit.
     private func ensureCanAddAccount() -> Bool {
+        #if MAC_APP_STORE
+        return true
+        #else
         if AppSettings.shared.canAddAnotherAccount { return true }
         showPaywall(trigger: .addAccount)
         return false
+        #endif
     }
 
     @objc func addGoogleAccount() {
@@ -347,11 +361,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Updater
 
+    #if !MAC_APP_STORE
     @objc func checkForUpdates() {
         UpdaterManager.shared.checkForUpdates()
     }
+    #endif
 
     // MARK: - Settings / transcription drawers
+
+    /// Opens the main window with the tip jar up. Only the App Store build
+    /// sells tips, so the Developer ID build never shows a promo that calls this.
+    func openTipJar() {
+        closePopover()
+        showMainWindow()
+        DrawerState.shared.openDrawer = .none
+        Task { @MainActor in
+            // The main window must mount before it can receive the request.
+            try? await Task.sleep(for: .milliseconds(50))
+            NotificationCenter.default.post(name: .openTipJar, object: nil)
+        }
+    }
 
     @objc func openSettings() {
         showMainWindow()

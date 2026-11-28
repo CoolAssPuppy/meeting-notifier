@@ -73,6 +73,7 @@ class AuthManager {
                     // Re-authorizing an account you already own is not an add and
                     // must never hit the paywall, or a free-tier user whose token
                     // expired is trapped with no way to repair it.
+                    #if !MAC_APP_STORE
                     let isNewAccount = AppSettings.shared.account(forEmail: email) == nil
                     if isNewAccount && !AppSettings.shared.canAddAnotherAccount {
                         Logger.auth.info("Dropping a completed authorization: the free tier is full.")
@@ -81,6 +82,7 @@ class AuthManager {
                                                      code: Self.paywallRejectionCode)))
                         return
                     }
+                    #endif
 
                     var account = CalendarAccount(
                         email: email,

@@ -18,7 +18,7 @@ A native macOS menu bar app that keeps you on top of your calendar meetings, tra
 - **Notifications**: Customizable per-event reminders plus a 1-minute warning. Time-sensitive interruption level so they reach you on Focus.
 - **Travel time alerts**: For meetings with a physical address, calculates driving / walking / transit time from your location and reminds you when to leave.
 - **Double-booking handling**: Pick "fewer attendees" or "more attendees" as the tiebreaker; the menu bar follows your preference.
-- **On-device transcription**: Apple SpeechAnalyzer for free / no API key, or Deepgram if you supply a key. System audio is captured via ScreenCaptureKit so remote participants are transcribed too.
+- **On-device transcription**: Apple SpeechAnalyzer for free / no API key, or Deepgram if you supply a key. System audio is captured with a Core Audio process tap so remote participants are transcribed too.
 - **AI meeting summaries**: Bring your own OpenAI / Anthropic / Gemini key. Output is a markdown note with a summary and action items, saved to a folder you choose.
 - **Sparkle auto-update**: Signed updates over EdDSA — no App Store required.
 - **iCloud settings sync**: Optional. Off by default for privacy-conscious users; tokens never leave your device either way.
@@ -89,7 +89,7 @@ The key is read from your shell environment at `xcodegen` time. There is **no ke
 
 MeetingNotifier is a SwiftUI-on-AppKit menu bar app. Notable choices:
 
-- **Hardened Runtime is on; App Sandbox is off.** The app polls CoreAudio for mic activity, captures system audio via ScreenCaptureKit, and writes to a user-chosen notes folder via security-scoped bookmarks. App Store sandbox enforcement isn't compatible with system-audio capture for transcription, so distribution is via Developer ID + Sparkle instead.
+- **Hardened Runtime is on everywhere; App Sandbox is on in the Mac App Store build.** The app polls CoreAudio for mic activity, captures system audio with a Core Audio process tap, and writes to a user-chosen notes folder via security-scoped bookmarks. All of that works in the sandbox. The Developer ID build stays unsandboxed for now.
 - **Tokens stay on this device.** OAuth access and refresh tokens live in the macOS Keychain and never sync. AI provider API keys (OpenAI / Anthropic / Gemini / Deepgram) sync via iCloud Keychain so you only need to enter them once across your Macs.
 - **Settings sync is opt-in.** Off → device-local. On → preferences mirror across your Macs via NSUbiquitousKeyValueStore (no tokens, no transcript content).
 - **Transcription is local-first.** Apple's SpeechAnalyzer runs on-device. If you opt into Deepgram, audio leaves the machine over TLS to their endpoint; otherwise, no audio ever leaves.
@@ -115,7 +115,7 @@ MeetingNotifier/
     │   ├── KeyboardShortcutManager.swift
     │   ├── MeetingDetector.swift        # CoreAudio property listeners → mic-activity events
     │   ├── AudioCaptureManager.swift    # AVAudioEngine mic tap + RMS for waveform
-    │   ├── SystemAudioCapturer.swift    # ScreenCaptureKit "Others" stream
+    │   ├── SystemAudioCapturer.swift    # Core Audio tap "Others" stream
     │   ├── SystemAudioEnergyTracker.swift
     │   └── TranscriptionCoordinator.swift  # Session lifecycle + auto-offer
     ├── Models/
@@ -163,6 +163,22 @@ Sparkle handles updates. The release process publishes a signed DMG to `https://
 ## Distribution
 
 The published builds are signed with a Developer ID certificate, notarized by Apple, and distributed via the Sparkle feed (not the App Store). The current version + build number live in `project.yml` (`CFBundleShortVersionString`, `CFBundleVersion`).
+
+### Mac App Store build
+
+The Store build is separate from the Developer ID and Sparkle release. It uses the same sources and bundle ID, with App Sandbox and StoreKit instead of Sparkle and Polar. It is free with unlimited calendar accounts. Settings offers an optional, repeatable tip that unlocks nothing and never renews.
+
+`MeetingNotifier/Store/project.yml` defines it. It leaves out the Polar, Sparkle, and paywall files and compiles with `MAC_APP_STORE`, which turns off the account limit and swaps the subscription card for the tip card. From `MeetingNotifier/`:
+
+```bash
+./scripts/build-store.sh            # unsigned Release build for a local check
+./scripts/build-store.sh archive    # signed archive, exported for App Store Connect (no upload)
+UPLOAD=1 ./scripts/build-store.sh archive   # upload, once a build is wanted
+```
+
+Both read `POSTHOG_PUBLIC_KEY` from Doppler `meeting-notifier/prd`. Archive mode needs `ASC_KEY_PATH`, `ASC_KEY_ID`, and `ASC_ISSUER_ID` for an App Store Connect key with the Admin role, so Xcode can create the Mac App Store distribution profile.
+
+The tip is a consumable, `com.strategicnerds.meetingnotifier.tip`, with a US$4.99 base price. The app shows the storefront price StoreKit supplies. Create it in App Store Connect and submit it with the app version. The Store build keeps OAuth tokens in the data protection keychain, so it never reads the Developer ID build's items and never raises a keychain password prompt; people who switch sign in once more.
 
 ## Contributing
 

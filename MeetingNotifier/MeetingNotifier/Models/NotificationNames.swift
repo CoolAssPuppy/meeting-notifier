@@ -32,4 +32,6 @@ extension Notification.Name {
     static let transcriptionDidStop = Notification.Name("transcriptionDidStop")
     static let startTranscriptionRequested = Notification.Name("startTranscriptionRequested")
     static let stopTranscriptionRequested = Notification.Name("stopTranscriptionRequested")
+    /// Asks the main window to show the tip jar (App Store build).
+    static let openTipJar = Notification.Name("openTipJar")
 }

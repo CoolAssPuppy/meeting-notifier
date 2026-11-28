@@ -69,7 +69,9 @@ class AppSettings: ObservableObject {
 
     @Published var launchAtLogin: Bool {
         didSet {
-            saveSetting(launchAtLogin, forKey: "launchAtLogin")
+            // Device-local on purpose: syncing it would register the login item
+            // on another Mac without anyone asking there (Guideline 2.4.5(iii)).
+            UserDefaults.standard.set(launchAtLogin, forKey: "launchAtLogin")
             updateLoginItem()
         }
     }
@@ -298,7 +300,13 @@ class AppSettings: ObservableObject {
         self.showMeetingCountBadge        = Self.readBool("showMeetingCountBadge",      default: true)
         self.showTravelTimeAlerts         = Self.readBool("showTravelTimeAlerts",       default: true)
         self.notetakerEnabled             = Self.readBool("notetakerEnabled",           default: true)
+        // Off in the App Store build: nothing records until the person turns
+        // auto-start on or starts a transcription themselves (Guideline 2.5.14).
+        #if MAC_APP_STORE
+        self.autoOfferTranscription       = Self.readBool("autoOfferTranscription",     default: false)
+        #else
         self.autoOfferTranscription       = Self.readBool("autoOfferTranscription",     default: true)
+        #endif
         self.calendarSubfoldersEnabled    = Self.readBool("calendarSubfoldersEnabled",  default: false)
 
         // Ints
@@ -539,8 +547,6 @@ class AppSettings: ObservableObject {
             if !launchAtLogin {
                 Logger.settings.warning("Login item is enabled in system but setting is false - syncing")
                 UserDefaults.standard.set(true, forKey: "launchAtLogin")
-                iCloudStore.set(true, forKey: "launchAtLogin")
-                iCloudStore.synchronize()
                 Task { @MainActor [weak self] in
                     self?.launchAtLogin = true
                 }

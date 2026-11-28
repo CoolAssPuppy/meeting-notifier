@@ -1,3 +1,27 @@
+# Mac App Store build (free, tip jar)
+
+## Plan
+- [x] Add a sandboxed Store target (`MeetingNotifier/Store/project.yml`, `MAC_APP_STORE`) that leaves out Polar, Sparkle, and the paywall, following Mail Notifier's `Store/` setup.
+- [x] Make the Store build free with unlimited accounts and add a US$4.99 consumable tip card (`com.strategicnerds.meetingnotifier.tip`).
+- [x] Store-only fixes: data protection keychain, no update menu or Settings card, time-sensitive notification entitlement.
+- [x] Both builds: privacy manifest, Privacy Policy link, rewritten permission strings, location asked only for a meeting with an address and only with travel alerts on, speech permission only for Apple's engine, consent before Deepgram or AI summaries, launch at login no longer synced.
+- [x] Requested UI: no option captions in Settings, a single "+" at the bottom left of the sidebar, Transcription before Settings, and the real app icon in the window.
+- [x] Build both targets, run the tests, and inspect the Store build's sidebar, Settings, and Transcription drawer.
+
+## Decisions
+- Polar and Sparkle stay in the Developer ID build until the App Store version is approved. The Store build has neither. "Free, unlimited accounts" applies to the Store build now and to everyone once Polar is retired.
+- Store version 2.1.0 (2059): above every earlier upload, including the 2.0 TestFlight train and build 2058. The App Store Connect draft is still named 1.0.
+- Transcription auto-start ("Auto-offer on join") defaults to off in the Store build (Guideline 2.5.14), so nothing records until the person turns it on or starts a transcription. The Developer ID build keeps its default. A saved or iCloud-synced choice still wins. The engine itself is unchanged.
+- PostHog stays opt-out and is declared in the privacy manifest.
+- System audio now uses a Core Audio process tap instead of ScreenCaptureKit, in both builds. The only permission it asks for is System Audio Recording (`NSAudioCaptureUsageDescription`), the first time a transcription starts. Screen Recording is never requested. Tap setup runs off the main thread, and `MeetingDetector` skips the tap's private device, so the app keeps responding while the prompt is open. If capture fails or is denied, transcription continues with the microphone only.
+
+## Review
+- `xcodebuild test` passed 217 tests. The Developer ID Debug build and the Store Release build passed. The Store bundle has no Sparkle framework, no Polar, license key, or update feed strings, and ships `PrivacyInfo.xcprivacy`.
+- A signed Store archive succeeded with the development profile, which already carries every Store entitlement. Export failed: the only App Store Connect key on the Mac mini cannot create Mac App Store distribution profiles (cloud signing permission). An Admin key is needed to export or upload.
+- The Mac mini is not a registered device, so the development-signed archive cannot launch here. UI checks used an ad hoc signed, sandboxed Debug build with sample example.com accounts.
+- Core Audio tap, in an ad hoc signed, sandboxed Store build: TCC logged one `kTCCServiceAudioCapture` prompt for the app, and only when the tap started. coreaudiod made one silent Screen Recording preflight query (no prompt). The main thread stayed in its event loop while the prompt was open. Audio flowing after "Allow" is not verified, because nobody was at the Mac mini to click it. `.amp/in/tap-probe/` keeps the probe build (run with `--tap-probe`; it writes peak levels to the container's `tmp/tap-probe.txt`).
+- Not verified: the tip purchase (the product does not exist yet), keychain reads and OAuth in the signed sandbox, and transcription capture in the sandbox.
+
 # UI cleanup (cleanup-ui)
 
 ## Theme animation containment

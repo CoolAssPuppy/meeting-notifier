@@ -11,6 +11,8 @@ import SwiftUI
 /// Menu-bar popover. One unified theme-driven design.
 struct CalendarDropdownView: View {
     @ObservedObject private var themeStore = ThemeStore.shared
+    @ObservedObject private var appSettings = AppSettings.shared
+    @ObservedObject private var promo = MenuPromoRotation.shared
     @State private var isDatePickerOpen = false
 
     var body: some View {
@@ -35,6 +37,12 @@ struct CalendarDropdownView: View {
             AppRowDivider()
 
             PopoverFooter(isDatePickerOpen: $isDatePickerOpen)
+
+            if !appSettings.accounts.isEmpty, let index = promo.index {
+                PromoRow(source: .menu, menuIndex: index) {
+                    AppDelegate.shared?.openTipJar()
+                }
+            }
         }
         .frame(width: 380, height: 620)
         .background(theme.background)
@@ -175,6 +183,8 @@ private struct MeetingRow: View {
     let event: CalendarEvent
     let onTap: () -> Void
 
+    @ObservedObject private var appSettings = AppSettings.shared
+    @ObservedObject private var location = LocationManager.shared
     @Environment(\.theme) private var theme
     @State private var isHovered = false
 
@@ -195,6 +205,10 @@ private struct MeetingRow: View {
                     metaRow
                     if event.hasPhysicalLocation, let loc = event.location {
                         LocationChip(location: loc)
+                        if appSettings.showTravelTimeAlerts,
+                           let travel = location.travelTimeCache[event.id] {
+                            DepartureLine(travel: travel, icon: appSettings.defaultTravelMode.icon)
+                        }
                     }
                 }
                 .padding(.vertical, 11)
@@ -322,6 +336,29 @@ private struct LocationChip: View {
         .padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: AppRadius.md).fill(theme.cardInset))
         .overlay(RoundedRectangle(cornerRadius: AppRadius.md).strokeBorder(theme.border, lineWidth: 1))
+    }
+}
+
+// MARK: - Departure line
+
+/// The Classic menu's "Leave at … to arrive in time" item, as a row line.
+/// Turns to the warning color once it is time to go.
+private struct DepartureLine: View {
+    let travel: TravelTimeInfo
+    let icon: String
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let tint = travel.shouldLeaveNow ? theme.warning : theme.muted
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .medium))
+                .accessibilityHidden(true)
+            Text(travel.departureAdvice)
+                .font(.system(size: 11, weight: travel.shouldLeaveNow ? .semibold : .medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(tint)
     }
 }
 

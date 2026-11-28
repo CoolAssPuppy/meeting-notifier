@@ -246,6 +246,8 @@ class CalendarDataManager: ObservableObject {
     }
 
     private func precalculateTravelTimes() {
+        // Travel time is the only reason to ask for location.
+        guard AppSettings.shared.showTravelTimeAlerts else { return }
         let eventsWithLocation = events.filter { $0.hasPhysicalLocation }
         guard !eventsWithLocation.isEmpty else { return }
 

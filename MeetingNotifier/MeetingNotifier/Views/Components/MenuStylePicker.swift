@@ -60,13 +60,6 @@ private struct MenuStyleTile: View {
                     Spacer(minLength: 0)
                     selectionDot
                 }
-
-                Text(style.summary)
-                    .font(.system(size: 10))
-                    .foregroundStyle(theme.muted)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
             .background(

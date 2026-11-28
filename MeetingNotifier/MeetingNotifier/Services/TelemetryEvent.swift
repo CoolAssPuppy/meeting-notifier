@@ -26,6 +26,7 @@ enum TelemetryEvent: String {
     case notificationClicked = "notification_clicked"
     case notificationShown = "notification_shown"
     case paywallShown = "paywall_shown"
+    case shareLinkCopied = "share_link_copied"
     case shortcutUsed = "shortcut_used"
     case subscribeClicked = "subscribe_clicked"
     case updateInstalled = "update_installed"

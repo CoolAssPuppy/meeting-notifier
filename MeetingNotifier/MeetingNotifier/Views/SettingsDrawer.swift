@@ -25,7 +25,11 @@ struct SettingsDrawer: View {
                     menuBarCard
                     meetingLinkCard
                     privacyCard
+                    #if MAC_APP_STORE
+                    TipCard()
+                    #else
                     SubscriptionCard()
+                    #endif
                     updatesCard
                     contactCard
                 }
@@ -60,14 +64,12 @@ struct SettingsDrawer: View {
     private var generalCard: some View {
         AppCard("General") {
             VStack(spacing: AppSpacing.md) {
-                AppSettingRow("Launch at login",
-                              description: "Start Meeting Notifier when you sign in") {
+                AppSettingRow("Launch at login") {
                     Toggle("", isOn: $appSettings.launchAtLogin).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Launch at login")
                 }
                 AppRowDivider()
-                AppSettingRow("Double-booking preference",
-                              description: "How to rank overlapping meetings") {
+                AppSettingRow("Double-booking preference") {
                     Picker("", selection: $appSettings.doubleBookingPreference) {
                         ForEach(DoubleBookingPreference.allCases) { pref in
                             Text(pref.rawValue).tag(pref)
@@ -77,14 +79,12 @@ struct SettingsDrawer: View {
                     .accessibilityLabel("Double-booking preference")
                 }
                 AppRowDivider()
-                AppSettingRow("Mute sounds",
-                              description: "Silence notification chimes") {
+                AppSettingRow("Mute sounds") {
                     Toggle("", isOn: $appSettings.muteSounds).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Mute sounds")
                 }
                 AppRowDivider()
-                AppSettingRow("Send anonymous usage data",
-                              description: "Help improve Meeting Notifier.") {
+                AppSettingRow("Send anonymous usage data") {
                     Toggle("", isOn: Binding(
                         get: { telemetryOptIn },
                         set: { newValue in
@@ -121,8 +121,7 @@ struct SettingsDrawer: View {
     private var menuBarCard: some View {
         AppCard("Menu bar") {
             VStack(spacing: AppSpacing.md) {
-                AppSettingRow("Display mode",
-                              description: "How the next meeting shows in the menu bar") {
+                AppSettingRow("Display mode") {
                     Picker("", selection: $appSettings.menuBarDisplayMode) {
                         ForEach(MenuBarDisplayMode.allCases) { m in
                             Text(m.rawValue).tag(m)
@@ -131,34 +130,31 @@ struct SettingsDrawer: View {
                         .accessibilityLabel("Display mode")
                 }
                 AppRowDivider()
-                AppSettingRow("Show icon",
-                              description: nil) {
+                AppSettingRow("Show icon") {
                     Toggle("", isOn: $appSettings.menuBarShowIcon).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Show icon")
                 }
                 AppRowDivider()
-                AppSettingRow("Show title",
-                              description: nil) {
+                AppSettingRow("Show title") {
                     Toggle("", isOn: $appSettings.menuBarShowTitle).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Show title")
                 }
                 AppRowDivider()
-                AppSettingRow("Show countdown",
-                              description: "Replace time with minutes-until") {
+                AppSettingRow("Show countdown") {
                     Toggle("", isOn: $appSettings.menuBarShowCountdown).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Show countdown")
                 }
                 AppRowDivider()
-                AppSettingRow("Urgent threshold",
-                              description: "Tint the title when this close") {
+                AppSettingRow("Urgent threshold") {
                     HStack(spacing: 4) {
-                        Stepper(value: $appSettings.menuBarThresholdMinutes, in: 1...60) {
-                            Text("\(appSettings.menuBarThresholdMinutes) min")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(theme.foreground)
-                        }
-                        .labelsHidden()
-                        .accessibilityLabel("Urgent threshold")
+                        // Outside the Stepper: `labelsHidden` would hide it.
+                        Text("\(appSettings.menuBarThresholdMinutes) min")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(theme.foreground)
+                            .monospacedDigit()
+                        Stepper("Urgent threshold", value: $appSettings.menuBarThresholdMinutes, in: 1...60)
+                            .labelsHidden()
+                            .accessibilityValue("\(appSettings.menuBarThresholdMinutes) minutes")
                     }
                 }
             }
@@ -168,10 +164,18 @@ struct SettingsDrawer: View {
     private var privacyCard: some View {
         AppCard("Privacy") {
             VStack(spacing: AppSpacing.md) {
-                AppSettingRow("Sync settings to iCloud",
-                              description: "Mirror your preferences across your Macs") {
+                AppSettingRow("Sync settings to iCloud") {
                     Toggle("", isOn: $appSettings.settingsSyncEnabled).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Sync settings to iCloud")
+                }
+                AppRowDivider()
+                AppSettingRow("Privacy policy") {
+                    Link(destination: URL.required("https://www.strategicnerds.com/apps/meetingnotifier/privacy")) {
+                        Text("View")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(theme.primary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -180,8 +184,7 @@ struct SettingsDrawer: View {
     private var meetingLinkCard: some View {
         AppCard("Meeting links") {
             VStack(spacing: AppSpacing.md) {
-                AppSettingRow("Open links in",
-                              description: "Browser or native app for video calls") {
+                AppSettingRow("Open links in") {
                     Picker("", selection: $appSettings.defaultMeetApp) {
                         ForEach(MeetAppType.availableApps) { app in
                             Text(app.rawValue).tag(app)
@@ -190,8 +193,7 @@ struct SettingsDrawer: View {
                         .accessibilityLabel("Open links in")
                 }
                 AppRowDivider()
-                AppSettingRow("Map provider",
-                              description: "For physical locations") {
+                AppSettingRow("Map provider") {
                     Picker("", selection: $appSettings.preferredMapProvider) {
                         ForEach(MapProvider.allCases) { m in
                             Text(m.rawValue).tag(m)
@@ -200,8 +202,7 @@ struct SettingsDrawer: View {
                         .accessibilityLabel("Map provider")
                 }
                 AppRowDivider()
-                AppSettingRow("Travel time alerts",
-                              description: "Warn if you need to leave soon") {
+                AppSettingRow("Travel time alerts") {
                     Toggle("", isOn: $appSettings.showTravelTimeAlerts).toggleStyle(.switch).labelsHidden().tint(theme.primary)
                         .accessibilityLabel("Travel time alerts")
                 }
@@ -209,10 +210,24 @@ struct SettingsDrawer: View {
         }
     }
 
+    private var versionRow: some View {
+        AppSettingRow("Current version") {
+            Text(Bundle.main.appVersionString)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(theme.foreground)
+        }
+    }
+
+    #if MAC_APP_STORE
+    /// The App Store delivers updates, so there is nothing to check here.
+    private var updatesCard: some View {
+        AppCard("Version") { versionRow }
+    }
+    #else
     private var updatesCard: some View {
         AppCard("Updates") {
             VStack(spacing: AppSpacing.md) {
-                AppSettingRow("Automatically check for updates", description: nil) {
+                AppSettingRow("Automatically check for updates") {
                     Toggle("", isOn: Binding(
                         get: { UpdaterManager.shared.automaticallyChecksForUpdates },
                         set: { UpdaterManager.shared.automaticallyChecksForUpdates = $0 }
@@ -226,11 +241,7 @@ struct SettingsDrawer: View {
 
                 AppRowDivider()
 
-                AppSettingRow("Current version", description: nil) {
-                    Text(Bundle.main.appVersionString)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(theme.foreground)
-                }
+                versionRow
 
                 AppRowDivider()
 
@@ -249,6 +260,7 @@ struct SettingsDrawer: View {
             }
         }
     }
+    #endif
 
     private var contactCard: some View {
         AppCard("Contact") {

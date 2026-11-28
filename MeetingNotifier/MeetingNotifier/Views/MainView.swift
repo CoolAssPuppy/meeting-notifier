@@ -14,7 +14,12 @@ struct MainView: View {
     @StateObject private var drawerState = DrawerState.shared
 
     @State private var selectedAccountEmail: String?
+    #if MAC_APP_STORE
+    @State private var isTipJarOpen = false
+    #endif
+    #if !MAC_APP_STORE
     @State private var paywallTrigger: PaywallTrigger?
+    #endif
 
     var body: some View {
         let theme = themeStore.palette
@@ -28,7 +33,9 @@ struct MainView: View {
 
             drawerOverlay(theme: theme)
 
+            #if !MAC_APP_STORE
             paywallOverlay
+            #endif
         }
         .environment(\.theme, theme)
         .environment(\.colorScheme, theme.isDark ? .dark : .light)
@@ -37,13 +44,30 @@ struct MainView: View {
                 selectedAccountEmail = appSettings.accounts.first?.email
             }
         }
+        #if MAC_APP_STORE
+        .onReceive(NotificationCenter.default.publisher(for: .openTipJar)) { _ in isTipJarOpen = true }
+        .sheet(isPresented: $isTipJarOpen) {
+            VStack(alignment: .trailing, spacing: 12) {
+                TipCard()
+                Button("Done") { isTipJarOpen = false }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(20)
+            .frame(width: 400)
+            .background(themeStore.palette.background)
+            .environment(\.theme, themeStore.palette)
+            .environment(\.colorScheme, themeStore.palette.isDark ? .dark : .light)
+        }
+        #else
         .onReceive(NotificationCenter.default.publisher(for: .showPaywall)) { note in
             withAnimation(.overlayDismiss) {
                 paywallTrigger = note.object as? PaywallTrigger ?? .addAccount
             }
         }
+        #endif
     }
 
+    #if !MAC_APP_STORE
     /// The paywall rides above the drawers rather than inside one, because it is
     /// raised from the menu bar and from the Add account button as often as it
     /// is from Settings.
@@ -58,6 +82,7 @@ struct MainView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
     }
+    #endif
 
     /// The dimmed backdrop behind any overlay. Shared so the paywall and the
     /// drawers dim by the same amount and dismiss at the same speed; they used
@@ -69,9 +94,11 @@ struct MainView: View {
             .onTapGesture(perform: onTap)
     }
 
+    #if !MAC_APP_STORE
     private func closePaywall() {
         withAnimation(.overlayDismiss) { paywallTrigger = nil }
     }
+    #endif
 
     @ViewBuilder
     private var content: some View {

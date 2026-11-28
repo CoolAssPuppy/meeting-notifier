@@ -11,10 +11,12 @@ struct AccountView: View {
     let account: CalendarAccount
 
     @ObservedObject private var appSettings = AppSettings.shared
+    #if !MAC_APP_STORE
     /// `isLocked` answers from this manager's published record rather than from
     /// `appSettings.accounts`, so without this the locked banner would not
     /// disappear the moment a key activates.
     @ObservedObject private var entitlement = EntitlementManager.shared
+    #endif
     @Environment(\.theme) private var theme
 
     @State private var calendars: [CalendarInfo] = []
@@ -33,7 +35,9 @@ struct AccountView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
+                    #if !MAC_APP_STORE
                     if isLocked { lockedBanner }
+                    #endif
 
                     HStack(alignment: .top, spacing: 14) {
                         VStack(spacing: 14) {
@@ -154,6 +158,7 @@ struct AccountView: View {
 
     // MARK: - Locked banner
 
+    #if !MAC_APP_STORE
     /// Shown on an account the subscription is holding back. Two ways out: pay,
     /// or hand this account the free slot and pause the other one.
     private var lockedBanner: some View {
@@ -199,6 +204,7 @@ struct AccountView: View {
                 .strokeBorder(theme.warning.opacity(0.35), lineWidth: 1)
         )
     }
+    #endif
 
     // MARK: - Identity card
 

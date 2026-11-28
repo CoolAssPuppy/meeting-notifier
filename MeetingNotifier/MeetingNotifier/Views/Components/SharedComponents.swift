@@ -272,21 +272,18 @@ struct AppIconButton: View {
     }
 }
 
-// MARK: - Brand mark (calendar glyph on gradient)
+// MARK: - Brand mark (app icon)
 
+/// The real app icon, so the window matches the Dock and the App Store.
 struct BrandMark: View {
     var size: CGFloat = 26
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(theme.primaryGradient)
-            Image(systemName: "calendar")
-                .font(.system(size: size * 0.54, weight: .semibold))
-                .foregroundStyle(theme.primaryForeground)
-        }
-        .frame(width: size, height: size)
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

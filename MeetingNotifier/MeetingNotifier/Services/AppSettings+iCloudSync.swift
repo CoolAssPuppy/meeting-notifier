@@ -48,7 +48,7 @@ extension AppSettings {
         }
         let settingsKeys = [
             "notificationsEnabled", "oneMinuteWarningEnabled", "defaultMeetApp",
-            "menuBarDisplayMode", "onlyShowMeetingsWithAttendees", "muteSounds", "launchAtLogin",
+            "menuBarDisplayMode", "onlyShowMeetingsWithAttendees", "muteSounds",
             "menuBarShowIcon", "menuBarShowTitle", "menuBarShowTime", "menuBarShowCountdown",
             "menuBarThresholdMinutes", "showAllDayInMenuBar", "showMeetingCountBadge",
             "showTravelTimeAlerts", "defaultTravelMode", "preferredMapProvider", "doubleBookingPreference",
@@ -138,7 +138,6 @@ extension AppSettings {
         applyBool("oneMinuteWarningEnabled",      changed: changed, defaults: defaults) { self.oneMinuteWarningEnabled = $0 }
         applyBool("onlyShowMeetingsWithAttendees", changed: changed, defaults: defaults) { self.onlyShowMeetingsWithAttendees = $0 }
         applyBool("muteSounds",                   changed: changed, defaults: defaults) { self.muteSounds = $0 }
-        applyBool("launchAtLogin",                changed: changed, defaults: defaults) { self.launchAtLogin = $0 }
         applyBool("menuBarShowIcon",              changed: changed, defaults: defaults) { self.menuBarShowIcon = $0 }
         applyBool("menuBarShowTitle",             changed: changed, defaults: defaults) { self.menuBarShowTitle = $0 }
         applyBool("menuBarShowTime",              changed: changed, defaults: defaults) { self.menuBarShowTime = $0 }

@@ -197,7 +197,23 @@ final class MeetingDetector: ObservableObject {
         )
         guard status == noErr else { return [] }
 
-        return devices.filter { hasInputChannels($0) }
+        // Skip the private device that reads our own system-audio tap: it is
+        // not a microphone, and querying its streams blocks while the System
+        // Audio Recording prompt is open.
+        return devices.filter { !isOwnTapDevice($0) && hasInputChannels($0) }
+    }
+
+    private func isOwnTapDevice(_ deviceId: AudioObjectID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceUID,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var uid: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(deviceId, &address, 0, nil, &size, &uid) == noErr,
+              let uid else { return false }
+        return (uid.takeRetainedValue() as String).hasPrefix(SystemAudioCapturer.deviceUIDPrefix)
     }
 
     private func hasInputChannels(_ deviceId: AudioObjectID) -> Bool {

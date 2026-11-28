@@ -17,7 +17,6 @@ class LocationManager: NSObject, ObservableObject {
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyKilometer
-        requestLocationPermission()
     }
 
     func requestLocationPermission() {
@@ -25,11 +24,8 @@ class LocationManager: NSObject, ObservableObject {
 
         switch status {
         case .notDetermined:
-            #if os(iOS)
+            // When-in-use is all travel time needs (Guideline 5.1.1).
             locationManager.requestWhenInUseAuthorization()
-            #else
-            locationManager.requestAlwaysAuthorization()
-            #endif
         case .authorized, .authorizedAlways:
             locationManager.requestLocation()
         default:
@@ -58,6 +54,9 @@ class LocationManager: NSObject, ObservableObject {
         // wait for `locationManager(_:didUpdateLocations:)` to fire — the next
         // calculate call will succeed once `currentLocation` populates.
         guard let sourceLocation = currentLocation else {
+            // The first meeting with a street address is what asks for
+            // location, so the prompt never appears at launch or on a menu click.
+            requestLocationPermission()
             Logger.location.debug("Skipping travel time for \(event.id, privacy: .public) — current location not yet available")
             return nil
         }
@@ -232,6 +231,18 @@ struct TravelTimeInfo {
 
     var shouldLeaveNow: Bool {
         Date() >= leaveByTime
+    }
+
+    /// "Leave at 9:40 AM to arrive in time", shared by both dropdown styles.
+    var departureAdvice: String {
+        guard !shouldLeaveNow else {
+            return NSLocalizedString("Leave now to arrive in time", comment: "Travel time alert")
+        }
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.locale = Locale.current
+        return String(format: NSLocalizedString("Leave at %@ to arrive in time", comment: "Travel time with departure time"),
+                      formatter.string(from: leaveByTime))
     }
 
     var timeUntilLeave: String {

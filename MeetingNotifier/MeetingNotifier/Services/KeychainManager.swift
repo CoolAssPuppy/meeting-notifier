@@ -133,6 +133,11 @@ class KeychainManager {
         if synchronizable {
             query[kSecAttrSynchronizable as String] = kCFBooleanTrue
         }
+        #if MAC_APP_STORE
+        // Never touch the file-based login Keychain. Items there may belong to
+        // the Developer ID build, and reading one raises a password prompt.
+        query[kSecUseDataProtectionKeychain as String] = true
+        #endif
         return query
     }
 }
