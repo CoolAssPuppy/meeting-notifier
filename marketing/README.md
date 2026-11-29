@@ -2,6 +2,25 @@
 
 Mac App Store screenshots and app preview for Meeting Notifier. They follow the same approach as [Mail Notifier's set](https://github.com/CoolAssPuppy/mail-notifier/tree/main/marketing): the same navy gradient, brand mark in the top left, a large white caption on the left, and the app illustrated on the right. Everything is drawn with Pillow and encoded with ffmpeg by [tools/render.py](tools/render.py). This handoff does not change App Store Connect.
 
+## Twitter launch clip
+
+A 28.6 second clip for Twitter in 16:9, 1:1 and 9:16, built by [reel](https://github.com/CoolAssPuppy/reel) from [video/launch/](video/launch/). It follows the same script as the App Store set: hero, notifications, meeting tools, day at a glance, leave on time, transcription, end card.
+
+- The UI is flat, never tilted. Meeting Notifier is a simple utility; reel's perspective camera is for complex apps.
+- The motion comes from the interface and the type: captions build word by word with accent words in yellow, the reminder banner springs in, the status item counts down from 16m to 15m with a blur crossfade, the menu bar carries across four shots, the popover's cards fall into place, the other meetings dim while the lunch card's departure line opens, the waveform moves and the recording timer counts up. A slow glow drifts behind everything.
+- The music is made in code ([soundtrack.mjs](video/launch/soundtrack.mjs)): a low drone, soft pads, singing bowls and quiet chimes, no drums, like Mail Notifier's clip. reel levels it to -15 LUFS.
+- Colors come from [brand/brand.json](brand/brand.json): the navy gradient and yellow accent in `palette`, the Cylon theme in `ui`. The meetings are in [fixtures.mjs](video/launch/fixtures.mjs), the words and timing in [cues.mjs](video/launch/cues.mjs).
+
+From the repository root, with reel installed:
+
+```bash
+reel build            # three videos in ~/Downloads/Meeting Notifier videos/
+reel build --stills   # also six 3840 x 2160 PNGs from the 16:9 cut
+reel inspect --only launch-16x9 --at 15.8   # one frame, for review
+```
+
+Rendered video stays out of git. The App Store screenshots and preview below still come from `tools/render.py` until reel can write 2560 x 1600 stills and Apple's preview encode.
+
 ## Screenshots
 
 Six 2560 × 1600 PNGs (16:10, an accepted Mac size). Upload them in this order:
@@ -26,7 +45,7 @@ Scenes follow the screenshots: hero (0 to 4 s), notifications (4 to 8.6 s), meet
 - The UI is redrawn from the app's own layout code, not captured: `CalendarDropdownView` in the default Cylon theme, `AppDelegate+MenuBar` for the status item, `TranscriptionBannerView`, and the notification strings in `NotificationManager`. Icons are simple stand-ins for SF Symbols.
 - Meetings, names, and the address are scripted sample data. The clock reads 9:45 AM on Monday, December 14, 15 minutes before the first meeting, so the menu bar, notification, and popover countdowns agree.
 - The menu bar is a full macOS bar: Apple menu, Finder menus, the status item "[meeting service icon] Design review (in 15m)", battery, Wi-Fi, Spotlight, Control Center, and the clock. It stays in place from the notification scene through the leave-time scene. In the video the countdown ticks from 16m to 15m as the reminder arrives.
-- Slide 5 shows the leave time as a yellow "Leave at 12:32 PM to arrive in time" row on the in-person meeting's card in the pretty popover. The app does not draw that row today: only `ClassicMenuBuilder.travelTitle(for:)` writes that text, in the Classic dropdown, and no branch has it in `CalendarDropdownView`. Add the row to the pretty popover's `MeetingRow` before submitting, or switch slide 5 back to the Classic menu, so the screenshot matches the app.
+- Slide 5 shows the leave time as a yellow "Leave at 12:32 PM to arrive in time" chip on the in-person meeting's card. The pretty popover does draw this line: `MeetingRow` shows `DepartureLine` when travel-time alerts are on and the trip is known. In the app it is plain muted text with the travel-mode icon, and it turns to the warning color only once it is time to leave. The Twitter clip draws it that way; the screenshot's yellow chip is a stylized version.
 - No Pro, subscription, or paywall UI appears anywhere. The app is free with an optional tip.
 
 Apple's guidelines say previews should use footage of the app (2.3.4) and screenshots should show the app in use (2.3.3). Mail Notifier's set was illustrated the same way, and the owner chose to submit it first and re-record only if Apple objected. The same risk applies here.

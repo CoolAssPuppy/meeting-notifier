@@ -1,0 +1,151 @@
+/* The Meeting Notifier launch clip, flat. Colors come from brand.json through reel's --brand-*
+   and --ui-* variables (ui is the app's default Cylon theme); sizes in the rebuilt UI follow
+   CalendarDropdownView.swift and TranscriptionBannerView at 2x. Positions are per frame
+   shape, set by data-format on #root (16x9, 1x1, 9x16). */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: var(--brand-deep); }
+#root { position: relative; overflow: hidden; font-family: var(--brand-font); color: var(--brand-on-deep); }
+
+/* ---- background: the navy gradient with two slow glows ---- */
+.mt-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 62% 38%, var(--brand-surface) 0%, var(--brand-deep) 78%); overflow: hidden; }
+.mt-blob { position: absolute; display: block; width: 1300px; height: 1300px; border-radius: 50%; }
+.mt-blob.b1 { left: -320px; top: -440px; background: radial-gradient(circle, color-mix(in srgb, var(--brand-primary) 26%, transparent) 0%, transparent 62%); }
+.mt-blob.b2 { right: -360px; bottom: -500px; background: radial-gradient(circle, color-mix(in srgb, var(--brand-accent) 9%, transparent) 0%, transparent 60%); }
+
+.mt-mark { position: absolute; left: 56px; top: 46px; display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 600; }
+.mt-mark .mt-appicon { width: 46px; height: 46px; }
+
+/* ---- the menu bar ---- */
+.mt-menubar {
+  position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 5;
+  display: flex; align-items: center; gap: 28px; padding: 0 30px;
+  background: color-mix(in srgb, var(--brand-deep) 62%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-on-deep) 12%, transparent);
+  font-size: 23px; white-space: nowrap;
+}
+.mt-menubar b { font-weight: 700; }
+.mt-apple { width: 22px; height: 26px; }
+.mt-menubar-right { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+.mt-item { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: 10px; }
+.mt-item img { width: 28px; height: 28px; }
+.mt-status { font-variant-numeric: tabular-nums; }
+.mt-clock { font-variant-numeric: tabular-nums; }
+[data-format="1x1"] .mt-menubar > span:nth-of-type(n+3),
+[data-format="9x16"] .mt-menubar > span, [data-format="9x16"] .mt-menubar > b, [data-format="9x16"] .mt-day { display: none; }
+
+/* ---- captions ---- */
+.mt-cap { position: absolute; font-family: var(--brand-font-display); font-weight: var(--brand-weight-display); letter-spacing: -0.02em; line-height: 1.08; text-wrap: balance; }
+.mt-cap .w { display: inline-block; }
+.mt-cap .a { color: var(--brand-accent); }
+.mt-sub { display: block; margin-top: 0.7em; font-family: var(--brand-font); font-weight: 500; font-size: 0.46em; letter-spacing: 0; line-height: 1.25; color: var(--brand-soft); }
+
+[data-format="16x9"] .mt-cap { left: 120px; width: 760px; top: 50%; translate: 0 -50%; font-size: 74px; }
+[data-format="16x9"] .mt-cap[data-shot="hero"] { font-size: 66px; }
+[data-format="1x1"] .mt-cap { left: 80px; right: 80px; top: 120px; text-align: center; font-size: 60px; }
+[data-format="1x1"] .mt-cap.low { top: auto; bottom: 64px; font-size: 50px; }
+[data-format="9x16"] .mt-cap { left: 80px; right: 80px; top: 300px; text-align: center; font-size: 80px; }
+[data-format="9x16"] .mt-cap.low { top: auto; bottom: 230px; font-size: 68px; }
+
+/* ---- the stage: one point each scene's group is centered on ---- */
+.mt-group { position: absolute; display: flex; align-items: center; justify-content: center; translate: -50% -50%; }
+[data-format="16x9"] .mt-group { left: 1380px; top: 560px; }
+[data-format="1x1"] .mt-group { left: 540px; top: 660px; }
+[data-format="9x16"] .mt-group { left: 540px; top: 1180px; }
+
+/* hero: the icon and today's first meetings */
+.mt-hero { gap: 56px; }
+[data-format="1x1"] .mt-hero, [data-format="9x16"] .mt-hero { flex-direction: column; gap: 40px; }
+.mt-hero .mt-bigicon { width: 300px; height: 300px; filter: drop-shadow(0 26px 40px color-mix(in srgb, var(--brand-deep) 70%, transparent)); }
+[data-format="1x1"] .mt-hero .mt-bigicon { width: 220px; height: 220px; }
+.mt-heroglow { position: absolute; width: 760px; height: 760px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--brand-accent) 26%, transparent) 0%, transparent 60%); pointer-events: none; }
+.mt-chips { display: flex; flex-direction: column; gap: 18px; }
+[data-format="1x1"] .mt-chips { gap: 12px; }
+.mt-chip {
+  display: flex; align-items: center; gap: 14px; padding: 14px 24px; border-radius: 999px; font-size: 26px; white-space: nowrap;
+  background: color-mix(in srgb, var(--brand-deep) 70%, transparent); border: 2px solid color-mix(in srgb, var(--brand-on-deep) 14%, transparent);
+}
+.mt-chip i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.mt-chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* notify: the status item enlarged, and the native banner */
+.mt-notify { flex-direction: column; gap: 56px; }
+.mt-callout {
+  display: flex; align-items: center; gap: 18px; padding: 22px 34px; border-radius: 30px; font-size: 44px; white-space: nowrap;
+  background: color-mix(in srgb, var(--brand-surface) 80%, var(--brand-deep)); border: 2px solid color-mix(in srgb, var(--brand-on-deep) 20%, transparent);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--brand-deep) 70%, transparent);
+}
+.mt-callout img { width: 54px; height: 54px; }
+.mt-banner {
+  display: flex; align-items: center; gap: 22px; width: 680px; padding: 26px 30px; border-radius: 34px;
+  background: color-mix(in srgb, var(--ui-banner) 96%, transparent); color: var(--ui-banner-text);
+  box-shadow: 0 24px 54px color-mix(in srgb, var(--brand-deep) 65%, transparent);
+}
+.mt-banner .mt-appicon { width: 84px; height: 84px; flex: none; }
+.mt-banner-text { flex: 1; }
+.mt-banner-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 30px; font-weight: 700; }
+.mt-banner-top span { font-size: 22px; font-weight: 400; color: var(--ui-banner-muted); }
+.mt-banner-body { font-size: 28px; margin-top: 4px; }
+
+/* tools */
+.mt-tools { gap: 40px; align-items: flex-start; }
+.mt-tool { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.mt-tile { width: 170px; height: 170px; border-radius: 40px; background: var(--brand-on-deep); display: grid; place-items: center; box-shadow: 0 20px 44px color-mix(in srgb, var(--brand-deep) 65%, transparent); }
+.mt-tile img { width: 100px; height: 100px; object-fit: contain; }
+.mt-tool span { font-size: 24px; font-weight: 700; color: var(--brand-soft); white-space: nowrap; }
+
+/* transcribe: the recording banner, a live waveform and the on-device chip */
+.mt-rec { flex-direction: column; gap: 56px; }
+.mt-recbanner {
+  display: flex; align-items: center; gap: 22px; width: 660px; padding: 20px 24px; border-radius: 24px;
+  background: var(--ui-surface); color: var(--ui-foreground);
+  border: 3px solid color-mix(in srgb, var(--ui-destructive) 70%, transparent);
+}
+.mt-recdot { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ui-destructive) 20%, transparent); flex: none; }
+.mt-recdot i { width: 22px; height: 22px; border-radius: 50%; background: var(--ui-destructive); }
+.mt-rectext { flex: 1; }
+.mt-rectext b { display: block; font-size: 26px; }
+.mt-rectext span { font-size: 21px; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.mt-recbtn { width: 56px; height: 56px; border-radius: 16px; background: var(--ui-card-elevated); display: grid; place-items: center; }
+.mt-recbtn svg { width: 24px; height: 24px; }
+.mt-wave { display: flex; align-items: center; gap: 9px; height: 330px; }
+.mt-wave i { display: block; width: 12px; border-radius: 6px; }
+[data-format="1x1"] .mt-wave { height: 260px; }
+.mt-lock { display: flex; align-items: center; gap: 14px; padding: 14px 26px; border-radius: 999px; font-size: 26px; font-weight: 700; background: color-mix(in srgb, var(--brand-deep) 70%, transparent); border: 2px solid color-mix(in srgb, var(--brand-on-deep) 16%, transparent); }
+.mt-lock svg { width: 24px; height: 24px; color: var(--brand-accent); }
+
+/* ---- popover (CalendarDropdownView, Cylon, 380 pt wide at 2x; 570 pt tall, its list scrolls) ---- */
+.mt-popover {
+  position: absolute; top: 66px; width: 760px; height: 1140px; transform-origin: 100% 0; z-index: 4;
+  display: flex; flex-direction: column; border-radius: 24px; overflow: hidden;
+  background: var(--ui-background); color: var(--ui-foreground); border: 2px solid var(--ui-border-strong);
+  box-shadow: 0 34px 90px color-mix(in srgb, black 70%, transparent);
+}
+.mt-pop-head { display: flex; align-items: center; padding: 24px 28px; background: var(--ui-surface); border-bottom: 2px solid var(--ui-divider); font-size: 26px; font-weight: 600; }
+.mt-pill {
+  margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; font-size: 18px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--ui-warning); background: color-mix(in srgb, var(--ui-warning) 15%, transparent); border: 2px solid color-mix(in srgb, var(--ui-warning) 35%, transparent);
+}
+.mt-pill svg { width: 18px; height: 18px; }
+.mt-pop-body { flex: 1; overflow: hidden; padding: 28px 24px; display: flex; flex-direction: column; gap: 16px; }
+.mt-section { display: flex; justify-content: space-between; padding: 0 12px 4px; font-size: 20px; }
+.mt-section b { font-weight: 600; letter-spacing: 0.06em; color: var(--ui-tertiary); text-transform: uppercase; }
+.mt-section span { color: var(--ui-muted); }
+.mt-card { position: relative; display: flex; border-radius: 20px; background: var(--ui-card); border: 2px solid var(--ui-border); overflow: hidden; flex: none; }
+.mt-card > i { width: 6px; flex: none; }
+.mt-card-in { flex: 1; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.mt-card-top { display: flex; align-items: center; gap: 16px; font-size: 20px; color: var(--ui-muted); }
+.mt-soon { padding: 4px 14px; border-radius: 999px; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; color: var(--ui-warning); background: color-mix(in srgb, var(--ui-warning) 15%, transparent); border: 2px solid color-mix(in srgb, var(--ui-warning) 35%, transparent); }
+.mt-join { margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px; font-size: 20px; font-weight: 600; color: var(--ui-foreground); background: var(--ui-card-elevated); border: 2px solid var(--ui-border-strong); }
+.mt-join svg { width: 20px; height: 20px; }
+.mt-card-title { font-size: 28px; font-weight: 600; }
+.mt-meta { display: flex; align-items: center; gap: 14px; font-size: 22px; color: var(--ui-muted); }
+.mt-meta i { width: 12px; height: 12px; border-radius: 50%; }
+.mt-loc { align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 16px; font-size: 22px; color: var(--ui-foreground-soft); background: var(--ui-card-inset); border: 2px solid var(--ui-border); }
+.mt-loc svg { width: 20px; height: 20px; color: var(--ui-primary); }
+.mt-depart { overflow: hidden; margin: -8px -16px; padding: 0 16px; }
+.mt-depart-in { position: relative; display: inline-flex; align-items: center; gap: 12px; margin: 8px 0; padding: 6px 14px; font-size: 22px; font-weight: 500; color: var(--ui-muted); }
+.mt-depart-in svg { width: 22px; height: 22px; }
+.mt-halo { position: absolute; inset: 0; border-radius: 14px; border: 3px solid var(--brand-accent); }
+.mt-pop-foot { display: flex; gap: 8px; padding: 18px 20px; background: var(--ui-surface); border-top: 2px solid var(--ui-divider); color: var(--ui-foreground); }
+.mt-pop-foot svg { width: 28px; height: 28px; margin: 12px 14px; }

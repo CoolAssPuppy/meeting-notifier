@@ -1,0 +1,47 @@
+{
+  "name": "Meeting Notifier",
+  "tagline": "Your next meeting, in your menu bar.",
+  "lines": {
+    "cta": "Free on the Mac App Store"
+  },
+  "palette": {
+    "primary": "#4A5BD8",
+    "deep": "#0D1120",
+    "surface": "#35356B",
+    "accent": "#FFC43C",
+    "ink": "#151B2D",
+    "onDeep": "#FFFFFF",
+    "soft": "#B8BEE2"
+  },
+  "ui": {
+    "background": "#0A0A0A",
+    "surface": "#131313",
+    "card": "#1C1C1C",
+    "cardElevated": "#262626",
+    "cardInset": "#111111",
+    "border": "#2B2B2B",
+    "borderStrong": "#3A3A3A",
+    "divider": "#222222",
+    "foreground": "#F5F5F5",
+    "foregroundSoft": "#D4D4D4",
+    "muted": "#A1A1A1",
+    "tertiary": "#787878",
+    "primary": "#EF4444",
+    "success": "#34D399",
+    "warning": "#FBBF24",
+    "destructive": "#F87171",
+    "banner": "#EEF0F5",
+    "bannerText": "#151B2D",
+    "bannerMuted": "#787C8C"
+  },
+  "type": {
+    "family": "SF Pro",
+    "fallback": "-apple-system, BlinkMacSystemFont, Inter, Helvetica Neue, sans-serif",
+    "display": 800,
+    "heading": 700,
+    "body": 400
+  },
+  "logos": {
+    "appIcon": "../../MeetingNotifier/MeetingNotifier/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png"
+  }
+}
