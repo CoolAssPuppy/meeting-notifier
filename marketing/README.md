@@ -14,7 +14,7 @@ A 28.6 second clip for Twitter in 16:9, 1:1 and 9:16, built by [reel](https://gi
 From the repository root, with reel installed:
 
 ```bash
-reel build            # three videos in ~/Downloads/Meeting Notifier videos/
+reel build            # three videos in Reel Renders/Meeting Notifier/ in Google Drive
 reel build --stills   # also six 3840 x 2160 PNGs from the 16:9 cut
 reel inspect --only launch-16x9 --at 15.8   # one frame, for review
 ```
