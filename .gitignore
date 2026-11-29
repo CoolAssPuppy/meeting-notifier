@@ -91,3 +91,6 @@ marketing/**/*.jpeg
 marketing/**/*.wav
 !marketing/video/*/assets/**
 marketing/video/_reel/
+
+# Store export output: the signed pkg and its export logs.
+MeetingNotifier/dist/store-export/
