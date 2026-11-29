@@ -10,8 +10,10 @@
 # about 20 uploads per app per day.
 #
 # Needs doppler (meeting-notifier/prd provides POSTHOG_PUBLIC_KEY) and xcodegen.
-# Archive mode also needs ASC_KEY_PATH, ASC_KEY_ID and ASC_ISSUER_ID so Xcode can
-# create the distribution certificate and profile itself.
+# Archive mode also needs ASC_KEY_PATH, ASC_KEY_ID and ASC_ISSUER_ID. The export
+# signs with the Apple Distribution and 3rd Party Mac Developer Installer
+# certificates in the login keychain and the "Meeting Notifier Mac App Store"
+# profile, so it works with a key that has no cloud signing access.
 
 set -euo pipefail
 
@@ -55,7 +57,13 @@ case "$MODE" in
 <dict>
     <key>method</key><string>app-store-connect</string>
     <key>destination</key><string>$DESTINATION</string>
-    <key>signingStyle</key><string>automatic</string>
+    <key>signingStyle</key><string>manual</string>
+    <key>signingCertificate</key><string>Apple Distribution</string>
+    <key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>
+    <key>provisioningProfiles</key>
+    <dict>
+        <key>com.strategicnerds.meetingnotifier</key><string>Meeting Notifier Mac App Store</string>
+    </dict>
     <key>teamID</key><string>955GSY56UT</string>
 </dict>
 </plist>
