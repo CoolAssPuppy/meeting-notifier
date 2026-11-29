@@ -32,3 +32,25 @@ encode = "social"
 cues = "launch/cues.mjs"
 soundtrack = "launch/soundtrack.mjs"
 cover = 14.6
+
+# Mac App Store. The preview reuses the 16:9 frames with Apple's encode (11 Mb/s constant
+# bitrate); the six screenshots are 2560 x 1600 stills of a 16:10 frame at the cues' still times.
+
+[[videos]]
+id = "app-preview"
+title = "Mac App Store app preview"
+comp = "launch/launch-16x9.html"
+encode = "appPreview"
+cues = "launch/cues.mjs"
+soundtrack = "launch/soundtrack.mjs"
+folder = "App Store"
+
+[[videos]]
+id = "app-store-screenshots"
+title = "Mac App Store screenshots, 2560 x 1600"
+comp = "launch/launch-16x10.html"
+cues = "launch/cues.mjs"
+video = false
+stills = true
+stills_size = "2560x1600"
+folder = "App Store"

@@ -49,7 +49,7 @@ html, body { overflow: hidden; background: var(--brand-deep); }
 
 /* ---- the stage: one point each scene's group is centered on ---- */
 .mt-group { position: absolute; display: flex; align-items: center; justify-content: center; translate: -50% -50%; }
-[data-format="16x9"] .mt-group { left: 1380px; top: 560px; }
+[data-format="16x9"] .mt-group { left: 1380px; top: calc(50% + 20px); }
 [data-format="1x1"] .mt-group { left: 540px; top: 660px; }
 [data-format="9x16"] .mt-group { left: 540px; top: 1180px; }
 
