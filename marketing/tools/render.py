@@ -12,12 +12,17 @@ Run from the repository root:
     uv run --no-project --with pillow --with numpy python marketing/tools/render.py all
 
 Targets: stills (six 2560 x 1600 PNGs), video (1920 x 1080, 30 fps), all.
+
+Files go to "Reel Renders/Meeting Notifier/App Store" in Google Drive when Google Drive
+for desktop is signed in, else ~/Downloads/Reel Renders/Meeting Notifier/App Store, never
+into git. REEL_OUT picks another folder (the App Store files go in its "App Store" subfolder).
 """
 
 from __future__ import annotations
 
 import functools
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,7 +32,19 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "marketing" / "tools"
-OUT = ROOT / "marketing"
+
+
+def out_dir() -> Path:
+    """Reel Renders/<app>/App Store, the same place reel puts the app's renders."""
+    if os.environ.get("REEL_OUT"):
+        return Path(os.environ["REEL_OUT"]).expanduser() / "App Store"
+    cloud = Path.home() / "Library" / "CloudStorage"
+    drives = sorted(d for d in cloud.glob("GoogleDrive-*") if (d / "My Drive").is_dir()) if cloud.is_dir() else []
+    base = drives[0] / "My Drive" if drives else Path.home() / "Downloads"
+    return base / "Reel Renders" / "Meeting Notifier" / "App Store"
+
+
+OUT = out_dir()
 RES = ROOT / "MeetingNotifier" / "MeetingNotifier" / "Resources"
 ICON_PATH = ROOT / "MeetingNotifier/MeetingNotifier/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png"
 
@@ -947,7 +964,7 @@ def render_stills():
         img = render_scene(n - 1, 99.0, 2560, 1600, True).convert("RGB")
         path = out / f"{n:02d}-{name}.png"
         img.save(path, optimize=True)
-        print(path.relative_to(ROOT))
+        print(path)
 
 
 def render_video(with_badge: bool, path: Path):
@@ -983,7 +1000,7 @@ def render_video(with_badge: bool, path: Path):
     if enc.wait() != 0:
         raise SystemExit("ffmpeg failed")
     silent.unlink(missing_ok=True)
-    print(path.relative_to(ROOT))
+    print(path)
 
 
 def main():
@@ -991,6 +1008,7 @@ def main():
     if target in ("stills", "all"):
         render_stills()
     if target in ("video", "all"):
+        OUT.mkdir(parents=True, exist_ok=True)
         render_video(True, OUT / "app-preview.mp4")
     if target.startswith("frame:"):
         # frame:<seconds>[:badge] renders one video frame for review.

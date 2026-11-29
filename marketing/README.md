@@ -2,6 +2,8 @@
 
 Mac App Store screenshots and app preview for Meeting Notifier. They follow the same approach as [Mail Notifier's set](https://github.com/CoolAssPuppy/mail-notifier/tree/main/marketing): the same navy gradient, brand mark in the top left, a large white caption on the left, and the app illustrated on the right. Everything is drawn with Pillow and encoded with ffmpeg by [tools/render.py](tools/render.py). This handoff does not change App Store Connect.
 
+Finished media is not stored in git. The screenshots and `app-preview.mp4` are in Google Drive under `Reel Renders/Meeting Notifier/App Store/`, where `tools/render.py` writes them (in `~/Downloads/Reel Renders/Meeting Notifier/App Store/` on a machine without Google Drive for desktop). The earlier icon explorations are in `Reel Renders/Meeting Notifier/Design/icon-options/`.
+
 ## Twitter launch clip
 
 A 28.6 second clip for Twitter in 16:9, 1:1 and 9:16, built by [reel](https://github.com/CoolAssPuppy/reel) from [video/launch/](video/launch/). It follows the same script as the App Store set: hero, notifications, meeting tools, day at a glance, leave on time, transcription, end card.
@@ -25,16 +27,16 @@ Rendered video stays out of git. The App Store screenshots and preview below sti
 
 Six 2560 × 1600 PNGs (16:10, an accepted Mac size). Upload them in this order:
 
-1. [Hero](screenshots/01-hero.png): "Meeting Notifier keeps you prepared for meetings and organizes your daily life." App icon with today's agenda.
-2. [Notifications](screenshots/02-notify.png): "Get notified of upcoming meetings." A native "Starts in 15 minutes" banner, and the menu bar's status item enlarged below the bar.
-3. [Meeting tools](screenshots/03-tools.png): "Works great with your meeting tools." Subtext "Just one click to start your meeting!" Google Meet, Zoom, Microsoft Teams, and Webex marks.
-4. [Day at a glance](screenshots/04-day.png): "See your day at a glance." The menu bar popover.
-5. [Leave on time](screenshots/05-leave.png): "Know when to leave for meetings across town." The menu bar popover, with the in-person lunch showing "Leave at 12:32 PM to arrive in time."
-6. [Transcription](screenshots/06-transcribe.png): "Transcribe your online meetings." Subtext "Safe and secure using your on-device AI models." A large waveform with the recording banner.
+1. Hero (`screenshots/01-hero.png`): "Meeting Notifier keeps you prepared for meetings and organizes your daily life." App icon with today's agenda.
+2. Notifications (`screenshots/02-notify.png`): "Get notified of upcoming meetings." A native "Starts in 15 minutes" banner, and the menu bar's status item enlarged below the bar.
+3. Meeting tools (`screenshots/03-tools.png`): "Works great with your meeting tools." Subtext "Just one click to start your meeting!" Google Meet, Zoom, Microsoft Teams, and Webex marks.
+4. Day at a glance (`screenshots/04-day.png`): "See your day at a glance." The menu bar popover.
+5. Leave on time (`screenshots/05-leave.png`): "Know when to leave for meetings across town." The menu bar popover, with the in-person lunch showing "Leave at 12:32 PM to arrive in time."
+6. Transcription (`screenshots/06-transcribe.png`): "Transcribe your online meetings." Subtext "Safe and secure using your on-device AI models." A large waveform with the recording banner.
 
 ## App preview
 
-[app-preview.mp4](app-preview.mp4) ends on the icon, the name, and Apple's official Mac App Store badge, like Mail Notifier's approved preview. A badge end card is more likely to be questioned in review than a plain one.
+`app-preview.mp4` ends on the icon, the name, and Apple's official Mac App Store badge, like Mail Notifier's approved preview. A badge end card is more likely to be questioned in review than a plain one.
 
 It is 29.2 s, 1920 × 1080, H.264 High at level 4.0, 30 fps progressive, about 11 Mbps constant bitrate, with a silent stereo AAC track (256 kbps nominal, 48 kHz). That meets Apple's [App Preview specs](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/): 15 to 30 s, 1920 × 1080 landscape for Mac, 10 to 12 Mbps H.264. Mail Notifier's preview was about 0.28 Mbps; this one fixes that.
 
@@ -74,4 +76,4 @@ From the repository root:
 uv run --no-project --with pillow --with numpy python marketing/tools/render.py all
 ```
 
-Targets are `stills`, `video`, `all`, and `frame:<seconds>` (one video frame to `/tmp` for review). Rendering needs FreeSans (`fonts-freefont-ttf`), ImageMagick, and ffmpeg.
+Output goes to the Drive folder above, never into the repository; `REEL_OUT=<folder>` writes to `<folder>/App Store/` instead. Targets are `stills`, `video`, `all`, and `frame:<seconds>` (one video frame to `/tmp` for review). Rendering needs FreeSans (`fonts-freefont-ttf`), ImageMagick, and ffmpeg.
