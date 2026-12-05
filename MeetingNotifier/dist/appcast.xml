@@ -6,6 +6,24 @@
     <description>MeetingNotifier updates</description>
     <language>en</language>
     <item>
+      <title>Version 1.6.2</title>
+      <pubDate>Sat, 05 Dec 2026 09:06:36 +0000</pubDate>
+      <sparkle:version>25</sparkle:version>
+      <sparkle:shortVersionString>1.6.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Improves meeting transcription and asks for permission before sending audio or meeting text to third-party services.</li><li>Shows departure times in the calendar dropdown and simplifies the settings layout.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://pub-9c8d72fe664b4ce18aac0d718b4e0346.r2.dev/apps/meeting-notifier/MeetingNotifier-1.6.2.dmg"
+        sparkle:edSignature="vHTnvQIKpU2CcE/qOcmrLuy5d8mdNGYGWw3BCbbw7j/9DR5nGfXnOlPBa9jGUE3Aw31nvDjr4qfL4C2O4zzqBg=="
+        length="6263171"
+        type="application/x-apple-diskimage" />
+    </item>
+
+    <item>
       <title>Version 1.6.1</title>
       <pubDate>Tue, 17 Nov 2026 11:33:46 +0000</pubDate>
       <sparkle:version>24</sparkle:version>
